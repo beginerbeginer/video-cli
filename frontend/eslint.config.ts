@@ -9,16 +9,24 @@ import jestDom from "eslint-plugin-jest-dom";
 import jsxA11y from "eslint-plugin-jsx-a11y-x";
 import reactHooks from "eslint-plugin-react-hooks";
 import { reactRefresh } from "eslint-plugin-react-refresh";
+import { configs as storybookConfigs } from "eslint-plugin-storybook";
 import testingLibrary from "eslint-plugin-testing-library";
 import unicorn from "eslint-plugin-unicorn";
 import globals from "globals";
 import { configs as tseslintConfigs } from "typescript-eslint";
 
+import type { Linter } from "eslint";
+
 const TEST_FILES = ["**/*.test.{ts,tsx}"];
+
+// eslint-plugin-storybook の型は @typescript-eslint/utils の古い RuleContext を前提にしていて、
+// ESLint 10 の Plugin 型と合わない（実行時の形は同じで、lint は動く）。
+// tsconfig の厳しさを緩めたり、推奨ルールを手で書き写したりするより、境界の 1 か所だけで型を合わせる。
+const storybookRecommended = storybookConfigs["flat/recommended"] as unknown as Linter.Config[];
 
 export default defineConfig([
   // fixtures は「違反を検出できるか」を確かめるための見本なので、普段の lint からは外す。
-  globalIgnores(["dist", "coverage", "config-tests/fixtures"]),
+  globalIgnores(["dist", "coverage", "storybook-static", "config-tests/fixtures"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
@@ -120,7 +128,8 @@ export default defineConfig([
     },
   },
   {
-    files: ["src/**/*.{ts,tsx}"],
+    // preview.tsx も decorator で JSX を書くので、src と同じ React のルールを効かせる。
+    files: ["src/**/*.{ts,tsx}", ".storybook/**/*.tsx"],
     extends: [
       eslintReact.configs["strict-type-checked"],
       reactHooks.configs.flat["recommended-latest"],
@@ -134,6 +143,9 @@ export default defineConfig([
     files: ["src/components/ui/**/*.tsx"],
     rules: { "react-refresh/only-export-components": "off" },
   },
+  // ストーリーの書き方（default export の meta、play 関数の await など）を守らせる。
+  // react-refresh などの他のルールは外さず、ストーリーにもそのまま効かせる。
+  ...storybookRecommended,
   {
     files: TEST_FILES,
     extends: [
