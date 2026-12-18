@@ -1,0 +1,177 @@
+import unittest
+from dataclasses import replace
+
+from domain.media_info import AudioStreamInfo, MediaInfo, VideoStreamInfo
+from ffmpeg.commands import build_concat_reencode_command
+from validation.media_validators import (
+    ConcatDifference,
+    ConcatTarget,
+    are_concat_streams_compatible,
+    build_concat_reencode_target,
+    find_concat_differences,
+    find_removable_to_copy,
+)
+
+
+def _media(
+    path: str = "a.mp4",
+    format_name: str = "mov,mp4,m4a,3gp,3g2,mj2",
+    width: int = 1920,
+    height: int = 1080,
+    fps: float = 30.0,
+    v_codec: str = "h264",
+    a_codec: str = "aac",
+) -> MediaInfo:
+    return MediaInfo(
+        path=path,
+        duration_seconds=10.0,
+        format_name=format_name,
+        video=VideoStreamInfo(codec_name=v_codec, width=width, height=height, fps=fps),
+        audio=AudioStreamInfo(codec_name=a_codec),
+    )
+
+
+class TestFindConcatDifferences(unittest.TestCase):
+    def test_すべて互換があれば違いは空(self):
+        # Arrange
+        medias = [_media("a.mp4"), _media("b.mp4"), _media("c.mp4")]
+
+        # Act
+        differences = find_concat_differences(medias)
+
+        # Assert
+        self.assertEqual(differences, [])
+
+    def test_1本だけ解像度とfpsが違うとその2件が1本目を基準に出る(self):
+        # Arrange
+        medias = [_media("a.mp4"), _media("b.mp4", width=1080, height=1920, fps=29.97), _media("c.mp4")]
+
+        # Act
+        differences = find_concat_differences(medias)
+
+        # Assert
+        self.assertEqual(
+            differences,
+            [
+                ConcatDifference(index=1, path="b.mp4", field="resolution", value="1080x1920", expected="1920x1080"),
+                ConcatDifference(index=1, path="b.mp4", field="fps", value="29.97", expected="30"),
+            ],
+        )
+
+    def test_音声が無いファイルはhas_audioの違いだけが出る(self):
+        # Arrange
+        medias = [_media("a.mp4"), replace(_media("b.mp4"), audio=None)]
+
+        # Act
+        differences = find_concat_differences(medias)
+
+        # Assert
+        self.assertEqual(
+            differences,
+            [ConcatDifference(index=1, path="b.mp4", field="has_audio", value="なし", expected="あり")],
+        )
+
+    def test_映像が無いファイルはhas_videoの違いだけが出る(self):
+        # Arrange
+        medias = [_media("a.mp4"), replace(_media("b.mp4"), video=None)]
+
+        # Act
+        differences = find_concat_differences(medias)
+
+        # Assert
+        self.assertEqual(
+            differences,
+            [ConcatDifference(index=1, path="b.mp4", field="has_video", value="なし", expected="あり")],
+        )
+
+    def test_コンテナとコーデックの違いはその項目名で出る(self):
+        # Arrange
+        medias = [_media("a.mp4"), _media("b.mkv", format_name="matroska,webm", v_codec="hevc", a_codec="opus")]
+
+        # Act
+        fields = [(d.field, d.value, d.expected) for d in find_concat_differences(medias)]
+
+        # Assert
+        self.assertEqual(
+            fields,
+            [
+                ("container", "matroska,webm", "mov,mp4,m4a,3gp,3g2,mj2"),
+                ("video_codec", "hevc", "h264"),
+                ("audio_codec", "opus", "aac"),
+            ],
+        )
+
+    def test_fpsは互換の判定と同じく小数3桁で丸めて比べる(self):
+        # Arrange
+        medias = [_media("a.mp4", fps=29.97002997), _media("b.mp4", fps=29.97)]
+
+        # Act / Assert
+        self.assertTrue(are_concat_streams_compatible(medias))
+        self.assertEqual(find_concat_differences(medias), [])
+
+    def test_違いが無いことと互換があることは一致する(self):
+        cases = {
+            "同じ": [_media(), _media()],
+            "解像度": [_media(), _media(width=1280)],
+            "音声なし": [_media(), replace(_media(), audio=None)],
+            "両方音声なし": [replace(_media(), audio=None), replace(_media(), audio=None)],
+            "コーデック不明": [_media(), _media(a_codec=None)],
+        }
+        for name, medias in cases.items():
+            with self.subTest(name):
+                self.assertEqual(find_concat_differences(medias) == [], are_concat_streams_compatible(medias))
+
+
+class TestFindRemovableToCopy(unittest.TestCase):
+    def test_すべて互換があれば空(self):
+        self.assertEqual(find_removable_to_copy([_media(), _media(), _media()]), [])
+
+    def test_1本だけ違えばそのindexが入る(self):
+        medias = [_media(), _media(width=1280, height=720, fps=25.0), _media()]
+        self.assertEqual(find_removable_to_copy(medias), [1])
+
+    def test_1本目だけが違うときも1本目を外せばよいと分かる(self):
+        medias = [_media(width=1280), _media(), _media()]
+        self.assertEqual(find_removable_to_copy(medias), [0])
+
+    def test_2本以上が違うと1本を外してもコピーにならないので空(self):
+        medias = [_media(), _media(width=1280), _media(fps=25.0)]
+        self.assertEqual(find_removable_to_copy(medias), [])
+
+    def test_2本だけのときは外すと結合できなくなるので空(self):
+        self.assertEqual(find_removable_to_copy([_media(), _media(width=1280)]), [])
+
+
+class TestBuildConcatReencodeTarget(unittest.TestCase):
+    def test_解像度とfpsは1本目にそろいコーデックは再エンコードのコマンドのものになる(self):
+        # Arrange
+        medias = [_media(width=1280, height=720, fps=25.0), _media()]
+
+        # Act
+        target = build_concat_reencode_target(medias)
+
+        # Assert
+        self.assertEqual(target, ConcatTarget(video_codec="h264", resolution="1280x720", fps="25", audio_codec="aac"))
+
+    def test_コーデックは再エンコードのコマンドが指定するエンコーダーと対応する(self):
+        # 画面に出す値と実際に書き出す値が食い違わないよう、コマンドの側と突き合わせる。
+        command = build_concat_reencode_command("list.txt", "out.mp4")
+        target = build_concat_reencode_target([_media(), _media()])
+        encoder_to_codec = {"libx264": "h264", "aac": "aac"}
+
+        self.assertEqual(encoder_to_codec[command[command.index("-c:v") + 1]], target.video_codec)
+        self.assertEqual(encoder_to_codec[command[command.index("-c:a") + 1]], target.audio_codec)
+
+    def test_1本目に映像や音声が無ければその項目はNoneになる(self):
+        # Arrange
+        medias = [replace(_media(), video=None, audio=None), _media()]
+
+        # Act
+        target = build_concat_reencode_target(medias)
+
+        # Assert
+        self.assertEqual(target, ConcatTarget(video_codec=None, resolution=None, fps=None, audio_codec=None))
+
+
+if __name__ == "__main__":
+    unittest.main()
