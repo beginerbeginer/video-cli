@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
-from api import files, job_routes
+from api import concat_routes, files, job_routes
 from api.frontend import DEFAULT_FRONTEND_DIST, register_frontend
 from api.operation_specs import defaults_of
 from api.operation_specs_basic import choices_of
@@ -92,6 +92,7 @@ def create_app(frontend_dist: Path = DEFAULT_FRONTEND_DIST) -> FastAPI:
 
     app.include_router(files.router)
     app.include_router(job_routes.router)
+    app.include_router(concat_routes.router)
     register_frontend(app, frontend_dist)
 
     return app
