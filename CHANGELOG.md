@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0](https://github.com/beginerbeginer/video-cli/compare/v0.4.0...v0.5.0) (2026-12-18)
+
+
+### 新機能
+
+* **api:** ファイル参照 API と probe API を作る ([#119](https://github.com/beginerbeginer/video-cli/issues/119)) ([3e394eb](https://github.com/beginerbeginer/video-cli/commit/3e394eb21035ad2df9992bdb9fee411453ee54e6))
+* **ffmpeg:** runner に進捗の秒数・キャンセル・stderr の常時読み取りを入れる ([#103](https://github.com/beginerbeginer/video-cli/issues/103)) ([59c8bc9](https://github.com/beginerbeginer/video-cli/commit/59c8bc93785010934954bc40f0c50d3b9da418c2))
+* **frontend:** React（Vite + TS + Tailwind + shadcn/ui）の雛形を作る ([#102](https://github.com/beginerbeginer/video-cli/issues/102)) ([99dbfcf](https://github.com/beginerbeginer/video-cli/commit/99dbfcfc24a0fda377df0eacdb5b43d8f27ff4b1))
+
 ## [0.4.0](https://github.com/beginerbeginer/video-cli/compare/v0.3.0...v0.4.0) (2026-11-20)
 
 

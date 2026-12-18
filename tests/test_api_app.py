@@ -1,4 +1,7 @@
+import io
+import socket
 import unittest
+from contextlib import redirect_stderr
 from unittest.mock import patch
 
 from fastapi import Request
@@ -141,7 +144,11 @@ class TestMain(unittest.TestCase):
     def _run_main(self, argv: list[str]) -> dict:
         from api.__main__ import main
 
-        with patch("api.__main__.uvicorn.run") as run:
+        with (
+            patch("api.__main__.uvicorn.run") as run,
+            patch("api.__main__.open_browser_when_ready"),
+            patch("api.__main__.ensure_port_available"),
+        ):
             main(argv)
         return run.call_args.kwargs
 
@@ -163,6 +170,74 @@ class TestMain(unittest.TestCase):
         # Act / Assert
         with self.assertRaises(SystemExit):
             self._run_main(["--host", "0.0.0.0"])
+
+
+class TestMainBrowser(unittest.TestCase):
+    def _run_main(self, argv: list[str]):
+        from api.__main__ import main
+
+        with patch("api.__main__.uvicorn.run"), patch("api.__main__.ensure_port_available"):
+            with patch("api.__main__.open_browser_when_ready") as open_browser:
+                main(argv)
+        return open_browser
+
+    def test_起動するとそのポートのURLでブラウザを開く(self):
+        # Act
+        open_browser = self._run_main(["--port", "9000"])
+
+        # Assert
+        open_browser.assert_called_once_with("http://127.0.0.1:9000/")
+
+    def test_no_browserを指定するとブラウザを開かない(self):
+        # Act
+        open_browser = self._run_main(["--no-browser"])
+
+        # Assert
+        open_browser.assert_not_called()
+
+
+class TestPortInUse(unittest.TestCase):
+    def _occupied_port(self) -> int:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.addCleanup(sock.close)
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        return sock.getsockname()[1]
+
+    def test_使われているポートを指定すると起動せずに分かりやすいメッセージで終了する(self):
+        # Arrange
+        from api.__main__ import main
+
+        port = self._occupied_port()
+        stderr = io.StringIO()
+
+        # Act
+        with (
+            patch("api.__main__.uvicorn.run") as run,
+            patch("api.__main__.open_browser_when_ready") as open_browser,
+            redirect_stderr(stderr),
+            self.assertRaises(SystemExit) as cm,
+        ):
+            main(["--port", str(port)])
+
+        # Assert
+        self.assertNotEqual(cm.exception.code, 0)
+        self.assertIn(f"ポート {port} は使われています", stderr.getvalue())
+        self.assertIn("--port", stderr.getvalue())
+        run.assert_not_called()
+        open_browser.assert_not_called()
+
+    def test_空いているポートなら何も起きない(self):
+        # Arrange
+        from api.__main__ import ensure_port_available
+
+        # Why not 固定の番号: CI で偶然使われていると落ちるので、OS が選んだ空き番号を一度閉じてから使う。
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.bind(("127.0.0.1", 0))
+            free_port = probe.getsockname()[1]
+
+        # Act / Assert（例外が出なければよい）
+        ensure_port_available("127.0.0.1", free_port)
 
 
 class TestTrustedHost(unittest.TestCase):

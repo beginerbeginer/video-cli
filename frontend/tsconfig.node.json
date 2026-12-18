@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["vite.config.ts", "eslint.config.ts", "config-tests"]
+  "include": ["vite.config.ts", "eslint.config.ts", "config-tests", ".storybook/main.ts"]
 }
