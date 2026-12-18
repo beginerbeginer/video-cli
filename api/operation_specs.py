@@ -6,7 +6,8 @@
 
 import os
 import shlex
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -14,9 +15,12 @@ from typing import Any
 import pydantic
 from pydantic import BaseModel, ConfigDict
 
+from api.command_plan import CommandPlan
+from api.concat_spec import ConcatParams, concat_expected_duration, plan_concat_command
 from api.paths import PathOutsideRootError, resolve_within_root
 from domain import operations
 from shared.errors import ValidationError
+from usecases.concat_flow import ConcatForm, validate_concat_form
 from usecases.trim_flow import TrimForm, build_trim_command_from_form, parse_trim_range, validate_trim_form
 
 
@@ -36,16 +40,27 @@ class OperationSpec:
     form_class: type
     # validate の戻り値（多くは MediaInfo）は、そのまま expected_duration に渡す。
     validate: Callable[[Any], Any]
-    build_command: Callable[[Any], list[str]]
+    # plan_command を使う操作では None にする。
+    build_command: Callable[[Any], list[str]] | None
     expected_duration: Callable[[Any, Any], float | None]
+    # 入力の項目の値は 1 つのパスでも、パスの配列（concat の input_files）でもよい。
     input_fields: tuple[str, ...] = ("input_file",)
     output_field: str = "output_file"
+    # 実行の間だけ一時ファイルが要る操作（concat のリストファイル）で、build_command の代わりに使う。
+    # Why not build_command で一時ファイルを作る: preview でもファイルが残り、待ち行列で止めたジョブの分も消し忘れる。
+    plan_command: Callable[[Any, Any], CommandPlan] | None = None
 
     def to_form(self, params: BaseModel) -> Any:
         return self.form_class(**params.model_dump())
 
     def defaults(self) -> dict[str, Any]:
-        return asdict(self.form_class())
+        # Form にだけある項目（concat の count_raw など CLI 用のもの）は API で受け付けないので出さない。
+        return {k: v for k, v in asdict(self.form_class()).items() if k in self.params_model.model_fields}
+
+    def plan(self, form: Any, validated: Any) -> CommandPlan:
+        if self.plan_command is not None:
+            return self.plan_command(form, validated)
+        return CommandPlan.fixed(self.build_command(form))
 
     @property
     def path_fields(self) -> tuple[str, ...]:
@@ -59,6 +74,11 @@ class PreparedOperation:
     output_file: Path
     output_exists: bool
     expected_duration: float | None
+    # 実行するときはこの中に入り、渡されたコマンドを使う。抜けると一時ファイルが消える。
+    open_command: Callable[[], AbstractContextManager[list[str]]] | None = None
+
+    def open_run_command(self) -> AbstractContextManager[list[str]]:
+        return nullcontext(self.command) if self.open_command is None else self.open_command()
 
     @property
     def command_text(self) -> str:
@@ -103,13 +123,28 @@ def _absolutize_within_root(raw: str, field: str) -> str:
     return absolute
 
 
+def absolutize_within_root(raw: str, field: str) -> str:
+    # 空のときは触らない。空の必須項目は各操作の validate が「入力してください」と返すため。
+    return _absolutize_within_root(raw, field) if raw else raw
+
+
 def _absolutize_paths(spec: OperationSpec, form: Any) -> Any:
     for field in spec.path_fields:
         raw = getattr(form, field)
-        # 空のときは触らない。空の必須項目は各操作の validate が「入力してください」と返すため。
-        if raw:
-            setattr(form, field, _absolutize_within_root(raw, field))
+        if isinstance(raw, list):
+            # 項目名を "input_files.1" の形にするのは、usecases の concat_input_field やフロントの
+            # react-hook-form と同じ名前で、どの入力が悪いかを伝えるため。
+            setattr(form, field, [absolutize_within_root(item, f"{field}.{i}") for i, item in enumerate(raw)])
+        else:
+            setattr(form, field, absolutize_within_root(raw, field))
     return form
+
+
+def _input_paths(spec: OperationSpec, form: Any) -> Iterator[Path]:
+    for field in spec.input_fields:
+        raw = getattr(form, field)
+        for item in raw if isinstance(raw, list) else [raw]:
+            yield Path(item)
 
 
 def _is_same_entity(a: Path, b: Path) -> bool:
@@ -124,8 +159,8 @@ def _is_same_entity(a: Path, b: Path) -> bool:
 
 def _reject_output_same_as_input(spec: OperationSpec, form: Any) -> None:
     output = Path(getattr(form, spec.output_field))
-    for field in spec.input_fields:
-        if _is_same_entity(Path(getattr(form, field)), output):
+    for input_path in _input_paths(spec, form):
+        if _is_same_entity(input_path, output):
             raise ValidationError(
                 "出力ファイルに入力ファイルと同じものは指定できません。元の動画が壊れるためです。",
                 field=spec.output_field,
@@ -137,12 +172,14 @@ def prepare_operation(spec: OperationSpec, raw_params: dict[str, Any]) -> Prepar
     validated = spec.validate(form)
     _reject_output_same_as_input(spec, form)
     output_file = Path(getattr(form, spec.output_field))
+    plan = spec.plan(form, validated)
     return PreparedOperation(
         operation=spec.id,
-        command=spec.build_command(form),
+        command=plan.preview,
         output_file=output_file,
         output_exists=output_file.exists(),
         expected_duration=spec.expected_duration(form, validated),
+        open_command=plan.open,
     )
 
 
@@ -165,7 +202,18 @@ TRIM_SPEC = OperationSpec(
     expected_duration=lambda form, _media_info: parse_trim_range(form.start_raw, form.end_raw).duration_seconds,
 )
 
-OPERATION_SPECS: dict[str, OperationSpec] = {spec.id: spec for spec in (TRIM_SPEC,)}
+CONCAT_SPEC = OperationSpec(
+    id=operations.CONCAT,
+    params_model=ConcatParams,
+    form_class=ConcatForm,
+    validate=validate_concat_form,
+    build_command=None,
+    plan_command=plan_concat_command,
+    expected_duration=concat_expected_duration,
+    input_fields=("input_files",),
+)
+
+OPERATION_SPECS: dict[str, OperationSpec] = {spec.id: spec for spec in (TRIM_SPEC, CONCAT_SPEC)}
 
 
 def defaults_of(operation: str) -> dict[str, Any] | None:

@@ -63,3 +63,11 @@ class TestConcatStrategy(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestConcatStrategyName(unittest.TestCase):
+    def test_互換があればcopyという名前になる(self):
+        self.assertEqual(choose_concat_strategy(True).name, "copy")
+
+    def test_互換が無ければreencodeという名前になる(self):
+        self.assertEqual(choose_concat_strategy(False).name, "reencode")

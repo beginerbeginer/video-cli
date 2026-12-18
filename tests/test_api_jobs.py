@@ -12,6 +12,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from api.app import create_app
+from api.operation_specs import OPERATION_SPECS
 from api.paths import ROOT_ENV
 from domain import operations
 from ffmpeg.runner import ProgressInfo, RunResult
@@ -129,6 +130,12 @@ class TestOperationsDefaults(_JobsApiTestCase):
         self.assertEqual(by_id[operations.TRIM]["defaults"], asdict(TrimForm()))
 
     def test_未登録の操作のdefaultsはnullになる(self):
+        # Arrange
+        # Why not 未登録の操作を名指しする: 操作の登録が進むと（#92・#93）、未登録の操作が無くなる。
+        unregistered = patch.dict(OPERATION_SPECS, clear=True)
+        unregistered.start()
+        self.addCleanup(unregistered.stop)
+
         # Act
         res = self.client.get("/api/operations")
 

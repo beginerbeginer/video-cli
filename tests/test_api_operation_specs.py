@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,10 +14,16 @@ from shared.errors import ValidationError
 
 
 class TestRegisteredSpecs(unittest.TestCase):
-    def test_登録済みの操作はparams_modelの項目名がFormと同じ(self):
+    def test_登録済みの操作はparams_modelの項目名がFormの項目名と同じ(self):
+        # Form にだけある項目は CLI 用のもの（concat の count_raw）で、API では受け付けない。
         for operation, spec in OPERATION_SPECS.items():
             with self.subTest(operation=operation):
-                self.assertEqual(list(spec.params_model.model_fields), [f.name for f in fields(spec.form_class)])
+                form_fields = [f.name for f in fields(spec.form_class)]
+                self.assertEqual(
+                    list(spec.params_model.model_fields),
+                    [name for name in form_fields if name in spec.params_model.model_fields],
+                )
+                self.assertLessEqual(set(spec.params_model.model_fields), set(form_fields))
 
     def test_登録済みの操作はパスの項目がFormにある(self):
         for operation, spec in OPERATION_SPECS.items():
@@ -89,6 +95,74 @@ class TestPrepareOperationForNewSpec(unittest.TestCase):
         with self.assertRaises(ParamsError) as ctx:
             prepare_operation(_COPY_SPEC, {"source": 1})
         self.assertEqual([e["field"] for e in ctx.exception.errors], ["source", "destination"])
+
+
+@dataclass
+class _JoinForm:
+    sources: list[str] = field(default_factory=list)
+    destination: str = ""
+
+
+class _JoinParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sources: list[str]
+    destination: str
+
+
+# 入力が配列の操作（concat など）の代わり。どの入力にも同じ決まりが効くことを確かめる。
+_JOIN_SPEC = OperationSpec(
+    id="join",
+    params_model=_JoinParams,
+    form_class=_JoinForm,
+    validate=lambda form: None,
+    build_command=lambda form: ["ffmpeg", *form.sources, form.destination],
+    expected_duration=lambda form, _: None,
+    input_fields=("sources",),
+    output_field="destination",
+)
+
+
+class TestPrepareOperationForMultipleInputs(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / "root"
+        self.root.mkdir()
+        self.sources = [self.root / "a.mp4", self.root / "b.mp4"]
+        for source in self.sources:
+            source.write_bytes(b"video")
+        env = patch.dict(os.environ, {ROOT_ENV: str(self.root)})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def _prepare(self, **params):
+        return prepare_operation(
+            _JOIN_SPEC,
+            {"sources": [str(s) for s in self.sources], "destination": str(self.root / "out.mp4"), **params},
+        )
+
+    def test_範囲外の入力が1つでもあればその番号付きの項目名でエラーになる(self):
+        with self.assertRaises(ValidationError) as ctx:
+            self._prepare(sources=[str(self.sources[0]), str(self.root.parent / "x.mp4")])
+        self.assertEqual(ctx.exception.field, "sources.1")
+
+    def test_どれかの入力と同じ出力は出力の項目名でエラーになる(self):
+        with self.assertRaises(ValidationError) as ctx:
+            self._prepare(destination=str(self.sources[1]))
+        self.assertEqual(ctx.exception.field, "destination")
+
+    def test_どの入力も絶対パスになる(self):
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, cwd)
+
+        prepared = self._prepare(sources=["a.mp4", "./b.mp4"])
+
+        self.assertEqual(prepared.command[1:3], [str(s) for s in self.sources])
+
+    def test_defaultsはparamsで受け付ける項目だけになる(self):
+        self.assertEqual(_JOIN_SPEC.defaults(), {"sources": [], "destination": ""})
 
 
 class TestComputePercent(unittest.TestCase):

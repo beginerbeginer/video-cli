@@ -4,7 +4,8 @@ import os
 import queue
 import threading
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -47,6 +48,10 @@ class Job:
     error: dict[str, str | None] | None = None
     cancel_event: threading.Event = field(default_factory=threading.Event)
     events: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    open_command: Callable[[], AbstractContextManager[list[str]]] | None = None
+
+    def open_run_command(self) -> AbstractContextManager[list[str]]:
+        return nullcontext(self.command) if self.open_command is None else self.open_command()
 
     def view(self) -> dict[str, Any]:
         return {
@@ -92,6 +97,9 @@ class JobManager:
             output_file=prepared.output_file,
             expected_duration=prepared.expected_duration,
             percent=compute_percent(0.0, prepared.expected_duration),
+            # Why not ここで一時ファイルを作る: 待ち行列のままキャンセルされると、消す機会が無い。
+            # 実行を始めるときに開き、終わったら（失敗・キャンセルでも）閉じる。
+            open_command=prepared.open_run_command,
         )
         with self._cond:
             self._jobs[job.id] = job
@@ -166,12 +174,13 @@ class JobManager:
         if not self._start(job):
             return
         try:
-            run_ffmpeg(
-                job.command,
-                progress_callback=lambda info: self._on_progress(job, info),
-                log_callback=lambda line: self._on_log(job, line),
-                cancel_event=job.cancel_event,
-            )
+            with job.open_run_command() as command:
+                run_ffmpeg(
+                    command,
+                    progress_callback=lambda info: self._on_progress(job, info),
+                    log_callback=lambda line: self._on_log(job, line),
+                    cancel_event=job.cancel_event,
+                )
         except FfmpegCancelledError:
             self._finish_cancelled(job, before)
         except FfmpegExecutionError as exc:
