@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from api.app import create_app
 from api.operation_specs import defaults_of
+from api.operation_specs_basic import choices_of
 from domain import operations
 from shared.errors import ValidationError
 
@@ -51,7 +52,12 @@ class TestOperations(unittest.TestCase):
         # Arrange
         client = _local_client()
         expected = [
-            {"id": operation, "label": label, "defaults": defaults_of(operation)}
+            {
+                "id": operation,
+                "label": label,
+                "defaults": defaults_of(operation),
+                "choices": choices_of(operation),
+            }
             for operation, label in operations.OPERATION_LABELS.items()
             if operation != operations.EXIT
         ]
