@@ -1,18 +1,16 @@
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field, replace
 
+from domain.media_info import MediaInfo
 from ffmpeg.commands import create_concat_list_file
 from ffmpeg.concat_strategy import choose_concat_strategy
 from ffmpeg.probe import probe_media_info
 from shared.errors import ValidationError
 from shared.formatters import format_media_info_summary
 from usecases.flow_result import FlowResult
+from usecases.form_validation import form_field, require_field, validate_output_path, validate_video_input_path
 from usecases.shared_flow import execute_with_output, run_flow, run_generic_iteration
 from usecases.ui_port import UIPort
-from validation.file_validators import (
-    validate_input_file_exists,
-    validate_output_directory_exists,
-    validate_video_file_extension,
-)
 from validation.media_validators import (
     are_concat_streams_compatible,
     build_concat_compatibility_report,
@@ -27,49 +25,97 @@ class ConcatForm:
     output_file: str = "./output-merged.mp4"
 
 
+MIN_CONCAT_COUNT = 2
+
+
 def parse_concat_count(count_raw: str) -> int:
-    try:
-        count = int(count_raw)
-    except ValueError as exc:
-        raise ValidationError("結合本数は 2 以上の整数で入力してください。") from exc
-    if count < 2:
-        raise ValidationError("結合本数は 2 以上の整数で入力してください。")
+    with form_field("count_raw"):
+        try:
+            count = int(count_raw)
+        except ValueError as exc:
+            raise ValidationError("結合本数は 2 以上の整数で入力してください。") from exc
+        if count < MIN_CONCAT_COUNT:
+            raise ValidationError("結合本数は 2 以上の整数で入力してください。")
     return count
+
+
+def concat_input_field(index: int) -> str:
+    # "input_files.0" の形にするのは、フロントの react-hook-form が配列の項目をこの名前で扱うため
+    return f"input_files.{index}"
+
+
+def validate_concat_input_count(input_files: list[str]) -> None:
+    # API では count_raw を受け取らず、本数は input_files の長さで決まるので、こちらを見る
+    if len(input_files) < MIN_CONCAT_COUNT:
+        raise ValidationError("結合する動画は 2 本以上指定してください。", field="input_files")
+
+
+def validate_concat_input_path(file_path: str, index: int) -> None:
+    field_name = concat_input_field(index)
+    require_field(file_path, f"入力ファイル{index + 1}", field_name)
+    validate_video_input_path(file_path, field=field_name)
+
+
+def validate_concat_output_file(output_file: str) -> None:
+    validate_output_path(output_file)
+
+
+def probe_concat_inputs(input_files: list[str]) -> tuple[list[MediaInfo], bool]:
+    media_infos = []
+    for index, path in enumerate(input_files):
+        with form_field(concat_input_field(index)):
+            media_infos.append(probe_media_info(path))
+    return media_infos, are_concat_streams_compatible(media_infos)
+
+
+def validate_concat_form(form: ConcatForm) -> tuple[list[MediaInfo], bool]:
+    validate_concat_input_count(form.input_files)
+    for index, path in enumerate(form.input_files):
+        validate_concat_input_path(path, index)
+    validate_concat_output_file(form.output_file)
+    return probe_concat_inputs(form.input_files)
+
+
+def open_concat_list_file(form: ConcatForm) -> AbstractContextManager[str]:
+    # パスを返すだけの関数にしないのは、消し忘れを防ぐため。API はジョブの間この context に入っておけば、
+    # ジョブが終わるかキャンセルされたときにリストファイルが消える。
+    return create_concat_list_file(form.input_files)
+
+
+def build_concat_command_from_form(form: ConcatForm, compatible: bool, concat_list_file: str) -> list[str]:
+    # リストファイルを中で作らないのは、作ったファイルを消す時機をコマンドを動かす側が決めるため
+    strategy = choose_concat_strategy(compatible)
+    return strategy.build(concat_list_file, form.output_file)
 
 
 def collect_concat_files(form: ConcatForm, count: int, ui: UIPort) -> list[str]:
     input_files: list[str] = []
     for index in range(count):
         default_value = form.input_files[index] if index < len(form.input_files) else None
-        file_path = require_non_empty(
-            ui.ask_text(
-                f"結合する動画ファイル {index + 1} を入力してください\n例: ./videos/part{index + 1}.mp4",
-                default=default_value,
-            ),
-            f"入力ファイル{index + 1}",
+        file_path = ui.ask_text(
+            f"結合する動画ファイル {index + 1} を入力してください\n例: ./videos/part{index + 1}.mp4",
+            default=default_value,
         )
-        validate_input_file_exists(file_path)
-        validate_video_file_extension(file_path)
+        validate_concat_input_path(file_path, index)
         input_files.append(file_path)
     return input_files
 
 
 def collect_concat_input(form: ConcatForm, ui: UIPort):
-    count_raw = require_non_empty(
+    # validate_concat_form を最後にまとめて呼ばないのは、CLI では本数や各入力の誤りを
+    # 次を聞く前に知らせたいため。段階ごとの検証関数を聞いた直後に呼ぶ。
+    count_raw = require_field(
         ui.ask_text("何本の動画を結合しますか？\n2以上の整数を入力してください", default=form.count_raw),
         "結合本数",
+        "count_raw",
     )
     count = parse_concat_count(count_raw)
     input_files = collect_concat_files(form, count, ui)
 
-    output_file = require_non_empty(
-        ui.ask_text("出力ファイル名を入力してください\n例: ./output/merged.mp4", default=form.output_file),
-        "出力ファイル",
-    )
-    validate_output_directory_exists(output_file)
+    output_file = ui.ask_text("出力ファイル名を入力してください\n例: ./output/merged.mp4", default=form.output_file)
+    validate_concat_output_file(output_file)
 
-    media_infos = [probe_media_info(path) for path in input_files]
-    compatible = are_concat_streams_compatible(media_infos)
+    media_infos, compatible = probe_concat_inputs(input_files)
 
     return (
         replace(form, count_raw=count_raw, input_files=input_files, output_file=output_file),
@@ -135,14 +181,9 @@ def edit_concat_form(form: ConcatForm, ui: UIPort) -> ConcatForm:
     return replace(form, input_files=update_concat_file(form.input_files, index, value))
 
 
-def build_concat_command(form: ConcatForm, compatible: bool, concat_list_file: str) -> list[str]:
-    strategy = choose_concat_strategy(compatible)
-    return strategy.build(concat_list_file, form.output_file)
-
-
 def execute_concat(form: ConcatForm, compatible: bool, dry_run: bool = False) -> None:
-    with create_concat_list_file(form.input_files) as concat_list_file:
-        command = build_concat_command(form, compatible, concat_list_file)
+    with open_concat_list_file(form) as concat_list_file:
+        command = build_concat_command_from_form(form, compatible, concat_list_file)
         execute_with_output(command, form.output_file, dry_run)
 
 

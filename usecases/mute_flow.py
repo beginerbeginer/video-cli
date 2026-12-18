@@ -1,16 +1,13 @@
 from dataclasses import dataclass, replace
 
+from domain.media_info import MediaInfo
 from ffmpeg.commands import build_mute_command
 from ffmpeg.probe import probe_media_info
 from shared.formatters import format_media_info_summary
 from usecases.flow_result import FlowResult
+from usecases.form_validation import form_field, validate_output_path, validate_video_input_path
 from usecases.shared_flow import execute_with_output, handle_generic_review, run_flow, run_generic_iteration
 from usecases.ui_port import UIPort
-from validation.file_validators import (
-    validate_input_file_exists,
-    validate_output_directory_exists,
-    validate_video_file_extension,
-)
 from validation.value_validators import require_non_empty
 
 
@@ -20,24 +17,37 @@ class MuteForm:
     output_file: str = "./output-muted.mp4"
 
 
-def collect_mute_input(form: MuteForm, ui: UIPort):
-    input_file = require_non_empty(
-        ui.ask_text("対象の動画ファイルを入力してください\n例: ./input/video.mp4", default=form.input_file),
-        "入力ファイル",
-    )
-    validate_input_file_exists(input_file)
-    validate_video_file_extension(input_file)
+def validate_mute_input_file(input_file: str) -> MediaInfo:
+    validate_video_input_path(input_file)
+    with form_field("input_file"):
+        return probe_media_info(input_file)
 
-    media_info = probe_media_info(input_file)
+
+def validate_mute_output_file(output_file: str) -> None:
+    validate_output_path(output_file)
+
+
+def validate_mute_form(form: MuteForm) -> MediaInfo:
+    media_info = validate_mute_input_file(form.input_file)
+    validate_mute_output_file(form.output_file)
+    return media_info
+
+
+def build_mute_command_from_form(form: MuteForm) -> list[str]:
+    return build_mute_command(input_file=form.input_file, output_file=form.output_file)
+
+
+def collect_mute_input(form: MuteForm, ui: UIPort):
+    # validate_mute_form を最後にまとめて呼ばないのは、CLI では入力ファイルの誤りを
+    # 出力ファイルを聞く前に知らせたいため。段階ごとの検証関数を聞いた直後に呼ぶ。
+    input_file = ui.ask_text("対象の動画ファイルを入力してください\n例: ./input/video.mp4", default=form.input_file)
+    media_info = validate_mute_input_file(input_file)
     print("\n入力動画情報:")
     print(format_media_info_summary(media_info))
     print()
 
-    output_file = require_non_empty(
-        ui.ask_text("出力ファイル名を入力してください\n例: ./output/muted.mp4", default=form.output_file),
-        "出力ファイル",
-    )
-    validate_output_directory_exists(output_file)
+    output_file = ui.ask_text("出力ファイル名を入力してください\n例: ./output/muted.mp4", default=form.output_file)
+    validate_mute_output_file(output_file)
 
     return replace(form, input_file=input_file, output_file=output_file), media_info
 
@@ -77,9 +87,7 @@ def handle_mute_review(form: MuteForm, ui: UIPort) -> FlowResult:
 
 
 def execute_mute(form: MuteForm, dry_run: bool = False) -> None:
-    command = build_mute_command(input_file=form.input_file, output_file=form.output_file)
-
-    execute_with_output(command, form.output_file, dry_run)
+    execute_with_output(build_mute_command_from_form(form), form.output_file, dry_run)
 
 
 def run_mute_iteration(form: MuteForm, ui: UIPort) -> FlowResult:
