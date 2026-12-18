@@ -167,6 +167,9 @@ TRIM_SPEC = OperationSpec(
 
 OPERATION_SPECS: dict[str, OperationSpec] = {spec.id: spec for spec in (TRIM_SPEC,)}
 
+# trim と concat 以外の 12 操作は、読み込まれたときに自分で OPERATION_SPECS に足す（循環 import を避けるため）。
+import api.operation_specs_basic  # noqa: E402, F401, I001
+
 
 def defaults_of(operation: str) -> dict[str, Any] | None:
     spec = OPERATION_SPECS.get(operation)
