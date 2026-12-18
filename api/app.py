@@ -1,12 +1,14 @@
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
-from api import files
+from api import files, job_routes
 from api.frontend import DEFAULT_FRONTEND_DIST, register_frontend
+from api.operation_specs import defaults_of
 from api.paths import PathOutsideRootError
 from domain import operations
 from ffmpeg.probe import ensure_ffmpeg_installed, ensure_ffprobe_installed
@@ -80,14 +82,15 @@ def create_app(frontend_dist: Path = DEFAULT_FRONTEND_DIST) -> FastAPI:
         }
 
     @app.get("/api/operations")
-    def list_operations() -> list[dict[str, str]]:
+    def list_operations() -> list[dict[str, Any]]:
         return [
-            {"id": operation, "label": label}
+            {"id": operation, "label": label, "defaults": defaults_of(operation)}
             for operation, label in operations.OPERATION_LABELS.items()
             if operation != operations.EXIT
         ]
 
     app.include_router(files.router)
+    app.include_router(job_routes.router)
     register_frontend(app, frontend_dist)
 
     return app
