@@ -5,6 +5,7 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from api.app import create_app
+from api.operation_specs import defaults_of
 from domain import operations
 from shared.errors import ValidationError
 
@@ -47,7 +48,7 @@ class TestOperations(unittest.TestCase):
         # Arrange
         client = _local_client()
         expected = [
-            {"id": operation, "label": label}
+            {"id": operation, "label": label, "defaults": defaults_of(operation)}
             for operation, label in operations.OPERATION_LABELS.items()
             if operation != operations.EXIT
         ]
@@ -58,7 +59,7 @@ class TestOperations(unittest.TestCase):
         # Assert
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json(), expected)
-        self.assertEqual(res.json()[0], {"id": operations.TRIM, "label": "動画を切り出す"})
+        self.assertEqual(res.json()[0]["label"], "動画を切り出す")
 
 
 class TestValidationErrorHandler(unittest.TestCase):
