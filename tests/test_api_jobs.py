@@ -571,3 +571,24 @@ class TestJobEvents(_JobsApiTestCase):
 
         # Assert
         self.assertEqual(res.status_code, 404)
+
+
+class TestJobsWithBuiltFrontend(_JobsApiTestCase):
+    def setUp(self):
+        super().setUp()
+        dist = self.root / "dist"
+        dist.mkdir()
+        (dist / "index.html").write_text("<html>app</html>")
+        self.client = TestClient(create_app(frontend_dist=dist), base_url="http://127.0.0.1:8000")
+        self.addCleanup(self.client.close)
+
+    def test_画面を配信していてもジョブのAPIは横取りされない(self):
+        # Act
+        job_id = self.submit_ok()
+        job = self.wait_for(job_id, TERMINAL)
+        missing = self.client.get("/api/jobs/no-such-job")
+
+        # Assert
+        self.assertEqual(job["status"], "succeeded")
+        self.assertEqual(missing.status_code, 404)
+        self.assertIn("errors", missing.json())
