@@ -1,9 +1,12 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
 from api import files
+from api.frontend import DEFAULT_FRONTEND_DIST, register_frontend
 from api.paths import PathOutsideRootError
 from domain import operations
 from ffmpeg.probe import ensure_ffmpeg_installed, ensure_ffprobe_installed
@@ -55,7 +58,7 @@ async def _handle_path_outside_root(_: Request, exc: PathOutsideRootError) -> JS
     return JSONResponse(status_code=403, content={"errors": [{"field": exc.field, "message": str(exc)}]})
 
 
-def create_app() -> FastAPI:
+def create_app(frontend_dist: Path = DEFAULT_FRONTEND_DIST) -> FastAPI:
     app = FastAPI(title="video-cli API")
     app.add_middleware(
         CORSMiddleware,
@@ -85,5 +88,6 @@ def create_app() -> FastAPI:
         ]
 
     app.include_router(files.router)
+    register_frontend(app, frontend_dist)
 
     return app
