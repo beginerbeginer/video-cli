@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/beginerbeginer/video-cli/compare/v0.5.0...v0.6.0) (2026-12-18)
+
+
+### 新機能
+
+* **api:** ジョブ実行の基盤を作り trim で一通り通す ([#135](https://github.com/beginerbeginer/video-cli/issues/135)) ([af62a01](https://github.com/beginerbeginer/video-cli/commit/af62a01b452578f8e88d2e00ce29d46b23ab7bfe))
+* **api:** ビルドしたフロントを FastAPI から配信し、1 コマンドで起動する ([#133](https://github.com/beginerbeginer/video-cli/issues/133)) ([0c6a032](https://github.com/beginerbeginer/video-cli/commit/0c6a032547781832cde5f8e3c9c26c60b82724e9))
+
 ## [0.5.0](https://github.com/beginerbeginer/video-cli/compare/v0.4.0...v0.5.0) (2026-12-18)
 
 
