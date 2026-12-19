@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/beginerbeginer/video-cli/compare/v0.6.0...v0.7.0) (2026-12-18)
+
+
+### 新機能
+
+* **api:** concat を API に載せ、互換性チェックと結合方法の自動選択を行う ([#140](https://github.com/beginerbeginer/video-cli/issues/140)) ([ddd9af8](https://github.com/beginerbeginer/video-cli/commit/ddd9af8e3bc6484ce56dfcee7a7493ed17049e9f))
+* **api:** trim と concat 以外の 12 操作を API に登録する ([#139](https://github.com/beginerbeginer/video-cli/issues/139)) ([42dc0be](https://github.com/beginerbeginer/video-cli/commit/42dc0be030f0a030fbce63f2c0b2c923fab28396))
+
 ## [0.6.0](https://github.com/beginerbeginer/video-cli/compare/v0.5.0...v0.6.0) (2026-12-18)
 
 
