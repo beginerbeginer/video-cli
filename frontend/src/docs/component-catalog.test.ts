@@ -13,9 +13,12 @@ describe("componentCatalog", () => {
       "FileBrowserDialog",
       "MediaInfoPanel",
       // #107 フォーム部品
+      "Input",
       "FormField",
       "TimeInput",
+      "TrimRangeBar",
       "NumberField",
+      "PresetGroup",
       "CrfField",
       "RotateDirectionPicker",
       "CommandPreview",

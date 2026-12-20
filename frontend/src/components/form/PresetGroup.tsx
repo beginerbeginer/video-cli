@@ -17,7 +17,7 @@ export interface PresetGroupProps {
   className?: string;
 }
 
-// Why not ラジオボタンにする: プリセットは「値を入れる近道」で、選んだあとに欄の数値を自由に直せる。
+// ラジオボタンにする案もあるが、プリセットは「値を入れる近道」で、選んだあとに欄の数値を自由に直せる。
 // どれも選ばれていない状態が普通にあるので、押しボタン（aria-pressed）として扱う。
 export function PresetGroup({
   label,

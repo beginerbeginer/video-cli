@@ -159,6 +159,21 @@ TDD は次の順番で進めます。
 
 `play` で書きにくい細かい振る舞い（関数の分岐など）は、従来どおり `*.test.tsx` に書きます。
 
+### 色（成功・警告）
+
+見た目は shadcn/ui の neutral（白黒）で、アクセントの色は足さない。
+状態を伝える色だけを `src/index.css` に、`--destructive` と同じ流儀でライトとダークの両方に置いている（#107）。
+
+| 変数                                 | Tailwind のクラス                 | 使う場面                   |
+| ------------------------------------ | --------------------------------- | -------------------------- |
+| `--destructive`                      | `text-destructive` など           | 入力のエラー、失敗         |
+| `--success` / `--success-foreground` | `text-success`、`bg-success` など | ジョブの完了（#108）       |
+| `--warning` / `--warning-foreground` | `text-warning`、`bg-warning` など | 出力ファイルの上書きの警告 |
+
+- 背景や枠は、変数を増やさずに透明度で作る（例: `bg-warning/10`、`border-warning/40`）
+- `--success` と `--warning` は文字にも使えるよう、ライトでは白の背景に対して 4.5:1 を超える濃さにしている
+- `-foreground` は、`bg-success` などで塗った上に置く文字の色
+
 ### アクセシビリティ
 
 Storybook の「Accessibility」パネル（addon-a11y）で、ストーリーごとに違反がないか確認してください。

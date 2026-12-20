@@ -1,7 +1,7 @@
 const SECONDS_PATTERN = /^\d+(?:\.\d+)?$/;
 const HMS_PATTERN = /^(\d{2,}):([0-5]\d):([0-5]\d(?:\.\d+)?)$/;
 
-// Why not Number() だけで読む: "1e3" や "-5"、"0x10" まで数値として通ってしまい、
+// Number() だけで読むと "1e3" や "-5"、"0x10" まで数値として通ってしまい、
 // API（validation/value_validators.py の parse_time_input）が受け付けない形を画面で正しいと言ってしまう。
 export function parseTimeInput(raw: string): number | undefined {
   const text = raw.trim();

@@ -9,7 +9,7 @@ export interface CommandPreviewProps {
   loading?: boolean | undefined;
   // 入力エラーなどでコマンドを作れないときの理由。command より先に見る。
   unavailableReason?: string | undefined;
-  // Why not 部品の中で navigator.clipboard を呼ぶ: 使えるかどうかがブラウザや権限で変わり、
+  // 部品の中で navigator.clipboard を呼ばないのは、使えるかどうかがブラウザや権限で変わり、
   // Storybook とテストで成功・失敗を作り分けられない。書き込みは画面側に任せる。
   onCopy: (command: string) => Promise<void> | void;
 }
@@ -42,7 +42,7 @@ function PreviewBody({
       </p>
     );
   }
-  // Why not <pre> に tabIndex を付けてスクロールさせる: 操作できない要素にフォーカスを持たせることになる。
+  // <pre> に tabIndex を付けてスクロールさせる案もあるが、操作できない要素にフォーカスを持たせることになる。
   // 読み取り専用の欄なら、フォーカス・スクロール・範囲選択をブラウザがそのまま扱える。
   return (
     <textarea

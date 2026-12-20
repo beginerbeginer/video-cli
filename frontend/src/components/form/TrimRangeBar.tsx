@@ -9,7 +9,7 @@ export interface TrimRangeBarProps {
 
 const toPercent = (value: number, total: number) => `${String((value / total) * 100)}%`;
 
-// Why not 範囲が正しくないときも帯を描いて赤くする: 正しくない範囲を形にすると、
+// 範囲が正しくないときも帯を描いて赤くする案もあるが、正しくない範囲を形にすると、
 // 「この範囲で切り出される」と読み違えやすい。エラーの文言は TimeInput 側に任せる。
 export function TrimRangeBar({ durationSeconds, startSeconds, endSeconds }: TrimRangeBarProps) {
   const isValid =

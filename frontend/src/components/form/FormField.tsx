@@ -22,7 +22,7 @@ export interface FormFieldProps {
   // 入力欄の横や下に添える補足（言い換え・範囲など）。説明と違い、読み上げの対象にはしない。
   hint?: ReactNode;
   className?: string;
-  // Why not 子要素に aria 属性を cloneElement で差し込む: 子が自作の部品だと属性が届いたか型で確かめられない。
+  // 子要素に aria 属性を cloneElement で差し込む案もあるが、子が自作の部品だと属性が届いたか型で確かめられない。
   children: (control: FieldControlProps) => ReactNode;
 }
 
