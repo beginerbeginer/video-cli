@@ -13,9 +13,12 @@ describe("componentCatalog", () => {
       "FileBrowserDialog",
       "MediaInfoPanel",
       // #107 フォーム部品
+      "Input",
       "FormField",
       "TimeInput",
+      "TrimRangeBar",
       "NumberField",
+      "PresetGroup",
       "CrfField",
       "RotateDirectionPicker",
       "CommandPreview",
@@ -26,6 +29,7 @@ describe("componentCatalog", () => {
       "LogViewer",
       "ConcatFileList",
       "ConcatCompatibility",
+      "JobHistory",
     ];
 
     // Act
@@ -33,6 +37,19 @@ describe("componentCatalog", () => {
 
     // Assert
     expect(names).toStrictEqual(expect.arrayContaining(expected));
+  });
+
+  it("#108 の部品は Storybook で作成済みになっている", () => {
+    // Arrange
+    const names = ["JobPanel", "LogViewer", "JobHistory", "ConcatFileList", "ConcatCompatibility"];
+
+    // Act
+    const statuses = names.map(
+      (name) => componentCatalog.find((entry) => entry.name === name)?.status,
+    );
+
+    // Assert
+    expect(statuses).toStrictEqual(names.map(() => "作成済み"));
   });
 
   it("部品名が重複していない", () => {
