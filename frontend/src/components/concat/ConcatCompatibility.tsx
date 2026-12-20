@@ -31,9 +31,9 @@ function CopyView({ alignedValues }: Pick<ConcatCompatibilityProps, "alignedValu
   return (
     <section
       aria-labelledby={headingId}
-      className="border-success/40 bg-success/10 flex flex-col gap-2 rounded-lg border p-4"
+      className="flex flex-col gap-2 rounded-lg border border-success/40 bg-success/10 p-4"
     >
-      <h2 id={headingId} className="text-success flex items-center gap-2 font-semibold">
+      <h2 id={headingId} className="flex items-center gap-2 font-semibold text-success">
         <CheckCircle2Icon className="size-4" aria-hidden="true" />
         コピーで速く結合
       </h2>
@@ -58,9 +58,9 @@ function ReencodeView({ files, differences, target, removableToCopy }: ConcatCom
   return (
     <section
       aria-labelledby={headingId}
-      className="border-warning/40 bg-warning/10 flex flex-col gap-3 rounded-lg border p-4"
+      className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4"
     >
-      <h2 id={headingId} className="text-warning flex items-center gap-2 font-semibold">
+      <h2 id={headingId} className="flex items-center gap-2 font-semibold text-warning">
         <TriangleAlertIcon className="size-4" aria-hidden="true" />
         再エンコードして結合（時間がかかります）
       </h2>

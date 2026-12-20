@@ -203,7 +203,7 @@ function ConcatFileRow({ file, position, isFirst, isLast, onMove, onRemove }: Co
               data-mismatch={String(tag.mismatch)}
               className={cn(
                 "font-normal text-muted-foreground",
-                tag.mismatch && "border-warning/40 bg-warning/10 text-warning font-medium",
+                tag.mismatch && "border-warning/40 bg-warning/10 font-medium text-warning",
               )}
             >
               {tag.label}
