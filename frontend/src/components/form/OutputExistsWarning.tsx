@@ -44,7 +44,7 @@ export function OutputExistsWarning({
             出力ファイルがすでにあります
           </h3>
           <p className="font-mono break-all">{path}</p>
-          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+          <dl className="flex flex-wrap gap-x-4 gap-y-1">
             <div className="flex gap-1">
               <dt>サイズ</dt>
               <dd>{formatFileSize(sizeBytes)}</dd>
