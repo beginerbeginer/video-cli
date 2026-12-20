@@ -29,9 +29,9 @@ export function HealthBanner({
   return (
     <div
       role="alert"
-      className="flex flex-col gap-3 rounded-lg border border-foreground/20 bg-muted p-4 text-sm sm:flex-row sm:items-start"
+      className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm sm:flex-row sm:items-start"
     >
-      <TriangleAlertIcon aria-hidden="true" className="size-5 shrink-0" />
+      <TriangleAlertIcon aria-hidden="true" className="size-5 shrink-0 text-warning" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="font-semibold">{missing.join(" と ")} が見つかりません</p>
         <p className="text-muted-foreground">

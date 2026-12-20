@@ -496,7 +496,7 @@ function FileBrowserContent({
           />
           {isSameName && (
             <p role="status" className="flex items-center gap-1.5 text-xs">
-              <TriangleAlertIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <TriangleAlertIcon aria-hidden="true" className="size-3.5 shrink-0 text-warning" />
               同じ名前のファイルがあります。実行の前に上書きの確認が出ます
             </p>
           )}
