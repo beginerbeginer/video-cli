@@ -2,6 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { healthQuery, operationGroupsQuery, operationsQuery } from "@/api/queries";
+import { jobIdFromSearch } from "@/app/job/job-from-url";
+import { JobArea } from "@/app/job/JobArea";
+import { useJobSession } from "@/app/job/use-job-session";
 import { useTheme } from "@/app/use-theme";
 import { AppShell } from "@/components/layout/AppShell";
 import { HealthBanner } from "@/components/layout/HealthBanner";
@@ -17,6 +20,9 @@ export default function App() {
   // 今は選んだ操作を覚えるだけで足りる。
   const [selectedId, setSelectedId] = useState<string>();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // ?job= は #96 でフォームから始められるようになるまでの仮の入り口（job-from-url.ts）。
+  const jobs = useJobSession({ initialJobId: jobIdFromSearch(location.search) });
 
   const health = useQuery(healthQuery);
   const operations = useQuery(operationsQuery);
@@ -41,6 +47,11 @@ export default function App() {
               void health.refetch();
             }}
           />
+        )
+      }
+      aside={
+        selected === undefined && jobs.currentJobId === undefined ? undefined : (
+          <JobArea session={jobs} operations={operations.data ?? []} selectedOperation={selected} />
         )
       }
       sidebar={

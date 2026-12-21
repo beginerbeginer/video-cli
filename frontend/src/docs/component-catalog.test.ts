@@ -39,9 +39,9 @@ describe("componentCatalog", () => {
     expect(names).toStrictEqual(expect.arrayContaining(expected));
   });
 
-  it("#108 の部品は Storybook で作成済みになっている", () => {
+  it("#108 の部品のうち、まだ画面で使っていないものは Storybook で作成済みになっている", () => {
     // Arrange
-    const names = ["JobPanel", "LogViewer", "JobHistory", "ConcatFileList", "ConcatCompatibility"];
+    const names = ["ConcatFileList", "ConcatCompatibility"];
 
     // Act
     const statuses = names.map(
@@ -63,6 +63,19 @@ describe("componentCatalog", () => {
       "ThemeToggle",
       "OperationPlaceholder",
     ];
+
+    // Act
+    const statuses = names.map(
+      (name) => componentCatalog.find((entry) => entry.name === name)?.status,
+    );
+
+    // Assert
+    expect(statuses).toStrictEqual(names.map(() => "画面で使用中"));
+  });
+
+  it("#95 で画面に組み込んだ部品は画面で使用中になっている", () => {
+    // Arrange
+    const names = ["JobPanel", "LogViewer", "JobHistory", "JobPanelSheet"];
 
     // Act
     const statuses = names.map(

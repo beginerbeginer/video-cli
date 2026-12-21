@@ -57,10 +57,15 @@ export function JobPanel({
             {operation}
           </code>
           <span>{operationLabel}</span>
-          <span aria-hidden="true">→</span>
-          <span className="truncate" title={outputFile}>
-            {fileName(outputFile)}
-          </span>
+          {/* 出力ファイルはフォームで決まる。決まる前に矢印だけ出すと、何かが欠けて見える。 */}
+          {outputFile !== "" && (
+            <>
+              <span aria-hidden="true">→</span>
+              <span className="truncate" title={outputFile}>
+                {fileName(outputFile)}
+              </span>
+            </>
+          )}
         </p>
       </header>
       <JobPanelBody state={state} handlers={handlers} />

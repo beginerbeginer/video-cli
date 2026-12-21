@@ -48,6 +48,17 @@ export const Idle: Story = {
   },
 };
 
+export const IdleWithoutOutput: Story = {
+  name: "まだ実行していない（出力ファイルが未定）",
+  args: { outputFile: "" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("trim")).toBeVisible();
+    // 出力ファイルが決まる前は、「→ ファイル名」を出さない
+    await expect(canvas.queryByText("→")).not.toBeInTheDocument();
+  },
+};
+
 export const Queued: Story = {
   name: "待機中",
   args: { state: { status: "queued" } },
