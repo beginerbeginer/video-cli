@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from api import concat_routes, files, job_routes
 from api.frontend import DEFAULT_FRONTEND_DIST, register_frontend
@@ -26,6 +27,31 @@ ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 # Why not 本文の有無で判断: 本文が空の POST（例: ジョブのキャンセル）もほかのサイトから送れてしまう。
 # 書き込み系のメソッドは一律に JSON を求め、ブラウザに CORS のプリフライトを必ず挟ませる。
 BODY_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+# Why not dict のまま返す: OpenAPI のスキーマが「何でも入る object」になり、画面で生成する型が役に立たない。
+class HealthStatus(BaseModel):
+    ffmpeg: bool
+    ffprobe: bool
+
+
+class Choice(BaseModel):
+    value: str
+    label: str
+
+
+class OperationSummary(BaseModel):
+    id: str
+    label: str
+    group: str
+    defaults: dict[str, Any] | None
+    choices: dict[str, list[Choice]]
+
+
+class OperationGroup(BaseModel):
+    id: str
+    label: str
+    order: int
 
 
 def _is_json(content_type: str) -> bool:
@@ -76,18 +102,33 @@ def create_app(frontend_dist: Path = DEFAULT_FRONTEND_DIST) -> FastAPI:
     app.add_exception_handler(PathOutsideRootError, _handle_path_outside_root)
 
     @app.get("/api/health")
-    def health() -> dict[str, bool]:
-        return {
-            "ffmpeg": _is_available(ensure_ffmpeg_installed),
-            "ffprobe": _is_available(ensure_ffprobe_installed),
-        }
+    def health() -> HealthStatus:
+        return HealthStatus(
+            ffmpeg=_is_available(ensure_ffmpeg_installed),
+            ffprobe=_is_available(ensure_ffprobe_installed),
+        )
 
     @app.get("/api/operations")
-    def list_operations() -> list[dict[str, Any]]:
+    def list_operations() -> list[OperationSummary]:
         return [
-            {"id": operation, "label": label, "defaults": defaults_of(operation), "choices": choices_of(operation)}
+            OperationSummary(
+                id=operation,
+                label=label,
+                group=operations.OPERATION_GROUP_OF[operation],
+                defaults=defaults_of(operation),
+                choices=choices_of(operation),
+            )
             for operation, label in operations.OPERATION_LABELS.items()
             if operation != operations.EXIT
+        ]
+
+    # Why not /api/operations の各要素にまとまりの表示名まで入れる: まとまりの並び順を表せず、
+    # 操作が 0 件のまとまりも返せない。サイドバーの見出しの一覧として別に返す。
+    @app.get("/api/operation-groups")
+    def list_operation_groups() -> list[OperationGroup]:
+        return [
+            OperationGroup(id=group, label=label, order=order)
+            for order, (group, label) in enumerate(operations.OPERATION_GROUPS.items(), start=1)
         ]
 
     app.include_router(files.router)
