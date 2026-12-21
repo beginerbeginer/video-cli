@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import { createQueryClient } from "@/api/query-client";
+import { jobViews } from "@/app/job/fixtures";
 import { server } from "@/test/msw-server";
+import { sseResponse } from "@/test/sse";
 
 import App from "./App";
 
@@ -30,6 +32,46 @@ describe("App", () => {
   afterEach(() => {
     document.documentElement.classList.remove("dark");
     localStorage.clear();
+    history.replaceState(undefined, "", "/");
+  });
+
+  it("操作を選ぶまでは実行パネルを出さず、選ぶと右に「未実行」の実行パネルが出る", async () => {
+    // Arrange
+    renderApp();
+    const sidebar = await findSidebar();
+    expect(screen.queryByRole("complementary", { name: "実行パネル" })).not.toBeInTheDocument();
+
+    // Act
+    await userEvent.click(within(sidebar).getByRole("button", { name: /動画を切り出す/ }));
+
+    // Assert
+    const aside = screen.getByRole("complementary", { name: "実行パネル" });
+    expect(within(aside).getByRole("region", { name: "実行状況" })).toHaveTextContent("未実行");
+  });
+
+  it("URL の ?job= で、そのジョブの実行状況を実行パネルに出す（#96 までの仮の入り口）", async () => {
+    // Arrange
+    history.replaceState(undefined, "", "/?job=job-1");
+    server.use(
+      http.get("/api/jobs/:jobId", () => HttpResponse.json(jobViews.running)),
+      http.get("/api/jobs/:jobId/events", ({ request }) =>
+        sseResponse(
+          [
+            ["status", { status: "running" }],
+            ["progress", { percent: 42, out_time_seconds: 126, speed: "2.1x" }],
+          ],
+          { keepOpenUntil: request.signal },
+        ),
+      ),
+    );
+
+    // Act
+    renderApp();
+
+    // Assert
+    const aside = await screen.findByRole("complementary", { name: "実行パネル" });
+    expect(await within(aside).findByText("42%")).toBeInTheDocument();
+    expect(within(aside).getByText("動画を切り出す")).toBeInTheDocument();
   });
 
   it("開くとサイドバーにまとまりごとの操作が並び、右に操作を選ぶよう案内が出る", async () => {

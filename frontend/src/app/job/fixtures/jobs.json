@@ -1,0 +1,50 @@
+{
+  "queued": {
+    "id": "job-1",
+    "operation": "trim",
+    "status": "queued",
+    "progress": { "percent": null, "out_time_seconds": 0, "speed": "" },
+    "output_file": "/videos/out.mp4",
+    "error": null
+  },
+  "running": {
+    "id": "job-1",
+    "operation": "trim",
+    "status": "running",
+    "progress": { "percent": 20, "out_time_seconds": 12, "speed": "2.0x" },
+    "output_file": "/videos/out.mp4",
+    "error": null
+  },
+  "succeeded": {
+    "id": "job-1",
+    "operation": "trim",
+    "status": "succeeded",
+    "progress": { "percent": 100, "out_time_seconds": 60, "speed": "2.0x" },
+    "output_file": "/videos/out.mp4",
+    "error": null
+  },
+  "failed": {
+    "id": "job-1",
+    "operation": "trim",
+    "status": "failed",
+    "progress": { "percent": 10, "out_time_seconds": 6, "speed": "2.0x" },
+    "output_file": "/videos/out.mp4",
+    "error": { "message": "ffmpeg の実行に失敗しました。", "detail": "終了コード: 1" }
+  },
+  "failedWithoutDetail": {
+    "id": "job-1",
+    "operation": "trim",
+    "status": "failed",
+    "progress": { "percent": null, "out_time_seconds": 0, "speed": "" },
+    "output_file": "/videos/out.mp4",
+    "error": { "message": "ジョブの実行中に予期しないエラーが起きました。", "detail": null }
+  },
+  "cancelled": {
+    "id": "job-1",
+    "operation": "trim",
+    "status": "cancelled",
+    "progress": { "percent": 30, "out_time_seconds": 18, "speed": "2.0x" },
+    "output_file": null,
+    "error": null
+  }
+}
