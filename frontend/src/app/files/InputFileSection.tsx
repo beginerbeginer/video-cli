@@ -19,21 +19,17 @@ export interface InputFileSectionProps {
 export function InputFileSection({ value, onChange, mediaInfo, error }: InputFileSectionProps) {
   return (
     <div className="flex flex-col gap-3">
-      {/*
-        エラーの一覧（OperationFormLayout）から field-input_file へ移れるように、欄をこの id で包む。
-        Why not 入力欄そのものにこの id を付ける: PathField は id を自分で作り、外から渡せない（#149 で PathField を書き直し中なので触らない）。
-      */}
-      <div id={fieldId("input_file")} tabIndex={-1} className="outline-none">
-        <FilePickerField
-          label="入力ファイル"
-          mode="open"
-          dialogTitle="入力ファイルを選ぶ"
-          placeholder="/home/user/videos/input.mp4"
-          value={value}
-          {...(error !== undefined && { error })}
-          onChange={onChange}
-        />
-      </div>
+      <FilePickerField
+        // エラーの一覧（OperationFormLayout）から、この id で入力欄へ移る。
+        id={fieldId("input_file")}
+        label="入力ファイル"
+        mode="open"
+        dialogTitle="入力ファイルを選ぶ"
+        placeholder="/home/user/videos/input.mp4"
+        value={value}
+        {...(error !== undefined && { error })}
+        onChange={onChange}
+      />
       {mediaInfo !== undefined && <MediaInfoPanel state={mediaInfo} />}
     </div>
   );

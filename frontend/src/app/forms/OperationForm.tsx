@@ -264,19 +264,17 @@ export function OperationForm({
       }
       output={
         <div className="flex flex-col gap-3">
-          {/* エラーの一覧から移れるように包む（InputFileSection と同じ理由）。 */}
-          <div id={fieldId(OUTPUT_FIELD)} tabIndex={-1} className="outline-none">
-            <FilePickerField
-              label="出力ファイル"
-              mode="save"
-              dialogTitle="出力ファイルの保存先を選ぶ"
-              value={outputFile}
-              {...(outputError !== undefined && { error: outputError })}
-              onChange={(path) => {
-                setField(OUTPUT_FIELD, path);
-              }}
-            />
-          </div>
+          <FilePickerField
+            id={fieldId(OUTPUT_FIELD)}
+            label="出力ファイル"
+            mode="save"
+            dialogTitle="出力ファイルの保存先を選ぶ"
+            value={outputFile}
+            {...(outputError !== undefined && { error: outputError })}
+            onChange={(path) => {
+              setField(OUTPUT_FIELD, path);
+            }}
+          />
           {doesOutputExist && (
             <OutputWarning
               path={outputFile}

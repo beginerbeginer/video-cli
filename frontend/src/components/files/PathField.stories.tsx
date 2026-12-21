@@ -152,3 +152,14 @@ export const Mobile: Story = {
   args: { value: LONG_PATH },
   globals: { viewport: { value: "mobile", isRotated: false } },
 };
+
+export const WithId: Story = {
+  name: "入力欄の id を渡す",
+  args: { id: "field-input_file", error: "ファイルが見つかりません" },
+  play: async ({ canvasElement }) => {
+    const input = within(canvasElement).getByRole("textbox", { name: "入力ファイル" });
+    // フォームのエラーの一覧（OperationFormLayout）は、この id で入力欄へ移る。
+    await expect(input).toHaveAttribute("id", "field-input_file");
+    await expect(input).toHaveAccessibleDescription("ファイルが見つかりません");
+  },
+};

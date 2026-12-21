@@ -192,6 +192,25 @@ describe("OperationForm", () => {
     );
   });
 
+  it("エラーの一覧で入力ファイルのエラーを押すと、入力ファイルの欄に移る", async () => {
+    // Arrange
+    recordPreviews(() =>
+      HttpResponse.json(
+        { errors: [{ field: "input_file", message: "対応していない拡張子です。" }] },
+        { status: 422 },
+      ),
+    );
+    renderForm();
+    await chooseInputFile();
+    const summary = within(await screen.findByRole("alert"));
+
+    // Act
+    await userEvent.click(summary.getByRole("link", { name: /入力ファイル/ }));
+
+    // Assert
+    expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveFocus();
+  });
+
   it("入力ファイルの 422 は、入力ファイルの欄の下に出す", async () => {
     // Arrange
     recordPreviews(() =>
