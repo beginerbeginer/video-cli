@@ -197,6 +197,29 @@ export const Mismatched: Story = {
   },
 };
 
+export const WithErrors: Story = {
+  name: "ファイルにエラーがあるとき",
+  args: {
+    files: TWO_FILES,
+    errors: { "2": "入力ファイルが存在しません: /home/user/videos/part2.mp4" },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [first, second] = canvas.getAllByRole("listitem");
+    if (first === undefined || second === undefined) throw new Error("行が 2 つありません");
+    await expect(
+      within(second).getByText("入力ファイルが存在しません: /home/user/videos/part2.mp4"),
+    ).toBeVisible();
+    // API の 422 の項目名（input_files.1）から、エラーの一覧が行のつまみへ移れる。
+    const handle = within(second).getByRole("button", { name: "part2.mp4 をドラッグして並べ替え" });
+    await expect(handle).toHaveAttribute("id", "field-input_files.1");
+    await expect(handle).toHaveAccessibleDescription(
+      expect.stringContaining("入力ファイルが存在しません: /home/user/videos/part2.mp4"),
+    );
+    await expect(within(first).queryByRole("alert")).not.toBeInTheDocument();
+  },
+};
+
 export const Dark: Story = {
   name: "ダーク",
   args: { files: MISMATCHED_FILES },
