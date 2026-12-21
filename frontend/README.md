@@ -24,6 +24,39 @@ npm run dev        # 開発サーバー
 | `npm test`                | Vitest + Testing Library                              |
 | `npm run storybook`       | Storybook（http://localhost:6006）                    |
 | `npm run build-storybook` | Storybook の静的ビルド（`storybook-static/`）         |
+| `npm run gen:api`         | API の OpenAPI と型を作り直す（下の「API の型」）     |
+
+## API の型と呼び出し
+
+API の型は、FastAPI が出す OpenAPI から `openapi-typescript` で生成する。手で書かない。
+
+```bash
+cd frontend
+npm run gen:api   # uv が要る（リポジトリ直下の Python の環境を使う）
+```
+
+`npm run gen:api` は次の 2 つを順に行う。どちらの出力もコミットする。
+
+1. リポジトリ直下で `uv run python -m api.export_openapi` を動かし、`create_app().openapi()` を `frontend/openapi.json` に書き出す
+2. `openapi-typescript` で `openapi.json` から `src/api/schema.d.ts` を生成する
+
+API（`api/`）を変えたら、必ず `npm run gen:api` を実行して、両方のファイルをコミットする。作り直し忘れはテストで気付ける。
+
+| 食い違い                                | 気付くテスト                                      |
+| --------------------------------------- | ------------------------------------------------- |
+| API と `openapi.json`                   | `uv run pytest`（`tests/test_export_openapi.py`） |
+| `openapi.json` と `src/api/schema.d.ts` | `npm test`（`config-tests/api-schema.test.ts`）   |
+
+- 生成したファイルは Prettier と ESLint の対象から外している（`.prettierignore`・`eslint.config.ts`）
+- 部品に渡す型は `src/lib/api-types.ts` で、生成した型に名前を付けて使う
+- `openapi-typescript` は TypeScript 5 を peer に求めるが、このリポジトリは TypeScript 6 なので、`package.json` の `overrides` でこのリポジトリの TypeScript を使わせている
+
+### 呼び出し
+
+- API は `src/api/client.ts` の `apiClient`（`openapi-fetch`）で呼ぶ。パスと本文・レスポンスに型が付く
+- POST・PUT・PATCH・DELETE には、本文が無くても必ず `Content-Type: application/json` を付ける（クライアントの共通設定で付ける）。API は JSON 以外の本文をメソッドで判定して 415 で断るため（#85）。キャンセルのような本文の無い POST も対象
+- 画面からは TanStack Query で呼ぶ。クエリは `src/api/queries.ts` にまとめる
+- テストでは MSW（`src/test/msw-server.ts`）で API をモックする。既定は「ffmpeg も ffprobe もある」状態で、テストごとに `server.use(...)` で上書きする。用意していない API を呼ぶとテストが落ちる
 
 ## 厳しくしている設定
 

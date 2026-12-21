@@ -35,3 +35,37 @@ OPERATION_LABELS: dict[str, str] = {
     FPS: "フレームレートを変換する",
     EXIT: "終了する",
 }
+
+GROUP_CUT_JOIN = "cut_join"
+GROUP_LOOK_FORMAT = "look_format"
+GROUP_AUDIO = "audio"
+GROUP_IMAGE = "image"
+GROUP_INFO = "info"
+
+# Why not 画面（frontend）に表を持つ: 操作を足したときに Python と TypeScript の 2 か所を直すことになり、
+# 入れ忘れても API のテストで気付けない。並び順はサイドバーの表示順を兼ねる。
+OPERATION_GROUPS: dict[str, str] = {
+    GROUP_CUT_JOIN: "切る・つなぐ",
+    GROUP_LOOK_FORMAT: "見た目・形式",
+    GROUP_AUDIO: "音声",
+    GROUP_IMAGE: "画像に書き出す",
+    GROUP_INFO: "情報",
+}
+
+OPERATION_GROUP_OF: dict[str, str] = {
+    TRIM: GROUP_CUT_JOIN,
+    CONCAT: GROUP_CUT_JOIN,
+    CROP: GROUP_CUT_JOIN,
+    RESIZE: GROUP_LOOK_FORMAT,
+    ROTATE: GROUP_LOOK_FORMAT,
+    FPS: GROUP_LOOK_FORMAT,
+    SPEED: GROUP_LOOK_FORMAT,
+    COMPRESS: GROUP_LOOK_FORMAT,
+    CONVERT: GROUP_LOOK_FORMAT,
+    VOLUME: GROUP_AUDIO,
+    MUTE: GROUP_AUDIO,
+    AUDIO_EXTRACT: GROUP_AUDIO,
+    THUMBNAIL: GROUP_IMAGE,
+    GIF: GROUP_IMAGE,
+    INFO: GROUP_INFO,
+}

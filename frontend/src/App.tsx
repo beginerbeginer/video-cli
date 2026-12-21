@@ -1,30 +1,68 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { healthQuery, operationGroupsQuery, operationsQuery } from "@/api/queries";
+import { useTheme } from "@/app/use-theme";
+import { AppShell } from "@/components/layout/AppShell";
+import { HealthBanner } from "@/components/layout/HealthBanner";
+import { OperationPlaceholder } from "@/components/layout/OperationPlaceholder";
+import { OperationSidebar } from "@/components/layout/OperationSidebar";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
-// 画面の枠と API 呼び出しは #90 で作るので、ここは Tailwind と shadcn/ui の動作確認用のダミー画面に留める。
+const FFMPEG_INSTALL_GUIDE_URL = "https://ffmpeg.org/download.html";
+
 export default function App() {
-  const [count, setCount] = useState(0);
+  const [theme, setTheme] = useTheme();
+  // URL に操作を載せる（ルーター）案もあるが、各操作の画面ができる #96 以降で要否を決める。
+  // 今は選んだ操作を覚えるだけで足りる。
+  const [selectedId, setSelectedId] = useState<string>();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const health = useQuery(healthQuery);
+  const operations = useQuery(operationsQuery);
+  const groups = useQuery(operationGroupsQuery);
+
+  const isListFailed = operations.isError || groups.isError;
+  const selected = operations.data?.find((operation) => operation.id === selectedId);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-8">
-      <h1 className="text-3xl font-bold tracking-tight">video-cli</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>準備中</CardTitle>
-          <CardDescription>新しい GUI の雛形です。操作画面はこれから作ります。</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button
-            onClick={() => {
-              setCount((c) => c + 1);
+    <AppShell
+      title="video-cli"
+      headerActions={<ThemeToggle value={theme} onValueChange={setTheme} />}
+      sidebarOpen={sidebarOpen}
+      onSidebarOpenChange={setSidebarOpen}
+      banner={
+        health.data !== undefined && (
+          <HealthBanner
+            health={health.data}
+            installGuideUrl={FFMPEG_INSTALL_GUIDE_URL}
+            rechecking={health.isFetching}
+            onRecheck={() => {
+              void health.refetch();
             }}
-          >
-            クリック: {count}
-          </Button>
-        </CardContent>
-      </Card>
-    </main>
+          />
+        )
+      }
+      sidebar={
+        <OperationSidebar
+          operations={operations.data ?? []}
+          groups={groups.data ?? []}
+          selectedId={selectedId}
+          loading={operations.isPending || groups.isPending}
+          errorMessage={isListFailed ? "操作の一覧を読み込めませんでした。" : undefined}
+          onRetry={() => {
+            void operations.refetch();
+            void groups.refetch();
+          }}
+          onSelect={(id) => {
+            setSelectedId(id);
+            // スマホ幅の引き出しは、選んだら閉じて右側（メイン領域）を見せる。
+            setSidebarOpen(false);
+          }}
+        />
+      }
+    >
+      <OperationPlaceholder operation={selected} />
+    </AppShell>
   );
 }

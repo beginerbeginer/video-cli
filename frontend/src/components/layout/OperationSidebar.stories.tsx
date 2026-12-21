@@ -77,3 +77,31 @@ export const Mobile: Story = {
   name: "スマホ幅",
   globals: { viewport: { value: "mobile", isRotated: false } },
 };
+
+export const Loading: Story = {
+  name: "読み込み中",
+  args: { operations: [], groups: [], loading: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("status")).toHaveTextContent("操作の一覧を読み込んでいます");
+    await expect(canvas.queryAllByRole("button")).toHaveLength(0);
+  },
+};
+
+export const WithError: Story = {
+  name: "エラー",
+  args: {
+    operations: [],
+    groups: [],
+    errorMessage: "操作の一覧を読み込めませんでした。",
+    onRetry: fn(),
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent("操作の一覧を読み込めませんでした。");
+
+    await userEvent.click(canvas.getByRole("button", { name: "もう一度読み込む" }));
+
+    await expect(args.onRetry).toHaveBeenCalledTimes(1);
+  },
+};

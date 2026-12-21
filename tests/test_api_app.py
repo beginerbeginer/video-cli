@@ -55,6 +55,7 @@ class TestOperations(unittest.TestCase):
             {
                 "id": operation,
                 "label": label,
+                "group": operations.OPERATION_GROUP_OF[operation],
                 "defaults": defaults_of(operation),
                 "choices": choices_of(operation),
             }
@@ -69,6 +70,47 @@ class TestOperations(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json(), expected)
         self.assertEqual(res.json()[0]["label"], "動画を切り出す")
+
+    def test_操作のまとまりは決めた順にorderつきで返る(self):
+        # Arrange
+        client = _local_client()
+
+        # Act
+        res = client.get("/api/operation-groups")
+
+        # Assert
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            res.json(),
+            [
+                {"id": "cut_join", "label": "切る・つなぐ", "order": 1},
+                {"id": "look_format", "label": "見た目・形式", "order": 2},
+                {"id": "audio", "label": "音声", "order": 3},
+                {"id": "image", "label": "画像に書き出す", "order": 4},
+                {"id": "info", "label": "情報", "order": 5},
+            ],
+        )
+
+
+class TestOpenApiSchemas(unittest.TestCase):
+    def test_画面の型を生成できるようレスポンスのスキーマに名前が付く(self):
+        # Arrange
+        schemas = create_app().openapi()["components"]["schemas"]
+
+        # Act / Assert
+        for name in ["HealthStatus", "OperationSummary", "OperationGroup"]:
+            with self.subTest(name=name):
+                self.assertIn(name, schemas)
+
+    def test_操作一覧のレスポンスはOperationSummaryの配列になる(self):
+        # Arrange
+        spec = create_app().openapi()
+
+        # Act
+        schema = spec["paths"]["/api/operations"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+
+        # Assert
+        self.assertEqual(schema["items"], {"$ref": "#/components/schemas/OperationSummary"})
 
 
 class TestValidationErrorHandler(unittest.TestCase):

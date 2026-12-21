@@ -1,55 +1,20 @@
-// API のレスポンスの型。#88 の予定に合わせて仮に手で書いておき、#90 で OpenAPI から生成した型に置き換える。
-// 部品ごとに独自の props の型を作る案もあるが、そうすると #90 で API の型との詰め替えが部品の数だけ増える。
+// API のレスポンスの型。OpenAPI から生成した型（src/api/schema.d.ts、`npm run gen:api`）に名前を付けて部品に渡す。
+// 部品ごとに独自の props の型を作る案もあるが、そうすると API の型との詰め替えが部品の数だけ増える。
+import type { components } from "@/api/schema";
 
-export interface OperationSummary {
-  id: string;
-  label: string;
-  group: string;
-}
+type Schemas = components["schemas"];
 
-export interface OperationGroup {
-  id: string;
-  label: string;
-  order: number;
-}
+// サイドバーは id・表示名・まとまりしか使わない。既定値や選択肢まで求めると、
+// ストーリーの仮データにフォームの値まで書くことになるので、部品が使う項目に絞る。
+export type OperationSummary = Pick<Schemas["OperationSummary"], "id" | "label" | "group">;
+export type OperationGroup = Schemas["OperationGroup"];
+export type HealthStatus = Schemas["HealthStatus"];
+export type FsEntry = Schemas["FsEntry"];
+export type FsList = Schemas["FsList"];
+export type VideoStreamInfo = Schemas["VideoStreamInfo"];
+export type AudioStreamInfo = Schemas["AudioStreamInfo"];
 
-export interface HealthStatus {
-  ffmpeg: boolean;
-  ffprobe: boolean;
-}
-
-export interface FsEntry {
-  name: string;
-  path: string;
-  kind: "dir" | "file";
-  size: number | null;
-  // ISO 8601 の文字列（JSON のまま。Date に直すのは表示する部品の役目）
-  modified: string;
-  is_video: boolean;
-}
-
-export interface FsList {
-  path: string;
-  parent: string | null;
-  entries: FsEntry[];
-}
-
-export interface VideoStreamInfo {
-  codec_name: string | null;
-  width: number | null;
-  height: number | null;
-  fps: number | null;
-}
-
-export interface AudioStreamInfo {
-  codec_name: string | null;
-}
-
-export interface MediaInfo {
-  path: string;
-  duration_seconds: number | null;
-  format_name: string | null;
-  video: VideoStreamInfo | null;
-  audio: AudioStreamInfo | null;
-  size_bytes: number;
-}
+// /api/probe はまだファイルのサイズを返さない（#131 で #88 に足す予定にしたが、入っていない）。
+// MediaInfoPanel から表示を消す案もあるが、部品の見た目はこの issue（#90）では変えないので、
+// API に足されるまで size_bytes だけを手で補う。API に入ったら生成した型だけにする。
+export type MediaInfo = Schemas["MediaInfo"] & { size_bytes: number };
