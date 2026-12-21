@@ -14,7 +14,5 @@ export type FsList = Schemas["FsList"];
 export type VideoStreamInfo = Schemas["VideoStreamInfo"];
 export type AudioStreamInfo = Schemas["AudioStreamInfo"];
 
-// /api/probe はまだファイルのサイズを返さない（#131 で #88 に足す予定にしたが、入っていない）。
-// MediaInfoPanel から表示を消す案もあるが、部品の見た目はこの issue（#90）では変えないので、
-// API に足されるまで size_bytes だけを手で補う。API に入ったら生成した型だけにする。
-export type MediaInfo = Schemas["MediaInfo"] & { size_bytes: number };
+// /api/probe の応答。サイズ（size_bytes）は probe の応答にだけあり、concat の互換性チェックが返す MediaInfo には無い。
+export type MediaInfo = Schemas["ProbeResult"];

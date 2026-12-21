@@ -428,6 +428,19 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** ProbeResult */
+        ProbeResult: {
+            /** Path */
+            path: string;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Format Name */
+            format_name: string | null;
+            video: components["schemas"]["VideoStreamInfo"] | null;
+            audio: components["schemas"]["AudioStreamInfo"] | null;
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -591,7 +604,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MediaInfo"];
+                    "application/json": components["schemas"]["ProbeResult"];
                 };
             };
             /** @description Validation Error */
