@@ -45,6 +45,7 @@ export const Default: Story = {
     const canvas = within(canvasElement);
     const input = canvas.getByRole("textbox", { name: "開始時間" });
     await expect(input).toHaveAccessibleDescription(/例: 90、00:01:30/);
+    await expect(input).not.toHaveAccessibleDescription(/小数/);
 
     await userEvent.type(input, "90");
 
@@ -55,13 +56,24 @@ export const Default: Story = {
 
 export const Seconds: Story = {
   name: "秒で入れたとき",
-  args: { initialValue: "90.5" },
+  args: { initialValue: "125" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("= 00:01:30.5")).toBeInTheDocument();
+    await expect(canvas.getByText("= 00:02:05")).toBeInTheDocument();
     await expect(canvas.getByRole("textbox", { name: "開始時間" })).not.toHaveAttribute(
       "aria-invalid",
     );
+  },
+};
+
+export const Decimal: Story = {
+  name: "小数を入れたとき",
+  args: { initialValue: "90.5" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("textbox", { name: "開始時間" });
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(input).toHaveAccessibleDescription(/秒数 または HH:MM:SS で入力してください/);
   },
 };
 

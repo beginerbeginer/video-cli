@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import { createQueryClient } from "@/api/query-client";
+import { LAST_FOLDER_KEY } from "@/app/files/last-folder";
 import { jobViews } from "@/app/job/fixtures";
 import { server } from "@/test/msw-server";
 import { sseResponse } from "@/test/sse";
@@ -28,11 +29,23 @@ async function findSidebar() {
   return screen.findByRole("navigation", { name: "操作" });
 }
 
+async function selectOperation(name: RegExp) {
+  const sidebar = await findSidebar();
+  await userEvent.click(within(sidebar).getByRole("button", { name }));
+}
+
+async function chooseInputFile() {
+  localStorage.setItem(LAST_FOLDER_KEY, "/home/user/videos");
+  const section = within(screen.getByRole("group", { name: /入力ファイル/ }));
+  await userEvent.click(section.getByRole("button", { name: "参照…" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await userEvent.dblClick(await dialog.findByRole("option", { name: /旅行_2026\.mp4/ }));
+}
+
 describe("App", () => {
   afterEach(() => {
     document.documentElement.classList.remove("dark");
     localStorage.clear();
-    history.replaceState(undefined, "", "/");
   });
 
   it("操作を選ぶまでは実行パネルを出さず、選ぶと右に「未実行」の実行パネルが出る", async () => {
@@ -47,31 +60,6 @@ describe("App", () => {
     // Assert
     const aside = screen.getByRole("complementary", { name: "実行パネル" });
     expect(within(aside).getByRole("region", { name: "実行状況" })).toHaveTextContent("未実行");
-  });
-
-  it("URL の ?job= で、そのジョブの実行状況を実行パネルに出す（#96 までの仮の入り口）", async () => {
-    // Arrange
-    history.replaceState(undefined, "", "/?job=job-1");
-    server.use(
-      http.get("/api/jobs/:jobId", () => HttpResponse.json(jobViews.running)),
-      http.get("/api/jobs/:jobId/events", ({ request }) =>
-        sseResponse(
-          [
-            ["status", { status: "running" }],
-            ["progress", { percent: 42, out_time_seconds: 126, speed: "2.1x" }],
-          ],
-          { keepOpenUntil: request.signal },
-        ),
-      ),
-    );
-
-    // Act
-    renderApp();
-
-    // Assert
-    const aside = await screen.findByRole("complementary", { name: "実行パネル" });
-    expect(await within(aside).findByText("42%")).toBeInTheDocument();
-    expect(within(aside).getByText("動画を切り出す")).toBeInTheDocument();
   });
 
   it("開くとサイドバーにまとまりごとの操作が並び、右に操作を選ぶよう案内が出る", async () => {
@@ -89,7 +77,24 @@ describe("App", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("操作を選んでください");
   });
 
-  it("サイドバーで操作を選ぶと、右側にその操作の名前と準備中が出る", async () => {
+  it("フォームがまだ無い操作を選ぶと、右側にその操作の名前と準備中が出る", async () => {
+    // Arrange
+    renderApp();
+    const sidebar = await findSidebar();
+
+    // Act
+    await userEvent.click(within(sidebar).getByRole("button", { name: /回転・反転する/ }));
+
+    // Assert
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("回転・反転する");
+    expect(screen.getByText("準備中")).toBeInTheDocument();
+    expect(within(sidebar).getByRole("button", { name: /回転・反転する/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("数値系の操作を選ぶと、その操作のフォームが出る", async () => {
     // Arrange
     renderApp();
     const sidebar = await findSidebar();
@@ -98,12 +103,113 @@ describe("App", () => {
     await userEvent.click(within(sidebar).getByRole("button", { name: /動画を切り出す/ }));
 
     // Assert
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("動画を切り出す");
-    expect(screen.getByText("準備中")).toBeInTheDocument();
-    expect(within(sidebar).getByRole("button", { name: /動画を切り出す/ })).toHaveAttribute(
-      "aria-current",
-      "page",
+    expect(screen.getByRole("heading", { name: "動画を切り出す" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "開始時間" })).toBeInTheDocument();
+    expect(screen.queryByText("準備中")).not.toBeInTheDocument();
+  });
+
+  it("ファイルを選び、値を入れ、コマンドを確かめて実行すると、実行パネルに進み具合が出る", async () => {
+    // Arrange
+    const requests: unknown[] = [];
+    server.use(
+      http.post("/api/jobs", async ({ request }) => {
+        requests.push(await request.json());
+        return HttpResponse.json({ job_id: "job-1" }, { status: 202 });
+      }),
+      http.get("/api/jobs/:jobId", () => HttpResponse.json(jobViews.running)),
+      http.get("/api/jobs/:jobId/events", ({ request }) =>
+        sseResponse(
+          [
+            ["status", { status: "running" }],
+            ["progress", { percent: 42, out_time_seconds: 21, speed: "2.1x" }],
+          ],
+          { keepOpenUntil: request.signal },
+        ),
+      ),
     );
+    renderApp();
+    await selectOperation(/動画を切り出す/);
+    await chooseInputFile();
+
+    // Act
+    await userEvent.type(screen.getByRole("textbox", { name: "開始時間" }), "10");
+    await userEvent.type(screen.getByRole("textbox", { name: "終了時間" }), "60");
+    expect(await screen.findByRole("textbox", { name: "ffmpeg コマンド" })).toHaveValue(
+      "ffmpeg -i /home/user/videos/旅行_2026.mp4 start_raw=10 end_raw=60 /home/user/videos/旅行_2026-trimmed.mp4",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "実行する" }));
+
+    // Assert
+    const aside = screen.getByRole("complementary", { name: "実行パネル" });
+    expect(await within(aside).findByText("42%")).toBeInTheDocument();
+    expect(requests).toStrictEqual([
+      {
+        operation: "trim",
+        params: {
+          input_file: "/home/user/videos/旅行_2026.mp4",
+          start_raw: "10",
+          end_raw: "60",
+          output_file: "/home/user/videos/旅行_2026-trimmed.mp4",
+        },
+        overwrite: false,
+      },
+    ]);
+  });
+
+  it("完了したジョブの「この出力で続ける」で、出力ファイルを入力ファイルにしてフォームに戻る", async () => {
+    // Arrange
+    server.use(
+      http.post("/api/jobs", () => HttpResponse.json({ job_id: "job-1" }, { status: 202 })),
+      http.get("/api/jobs/:jobId", () => HttpResponse.json(jobViews.succeeded)),
+      http.get("/api/jobs/:jobId/events", () => sseResponse([["status", { status: "succeeded" }]])),
+    );
+    renderApp();
+    await selectOperation(/音量を調整する/);
+    await chooseInputFile();
+    await screen.findByRole("textbox", { name: "ffmpeg コマンド" });
+    await userEvent.click(screen.getByRole("button", { name: "実行する" }));
+    const aside = screen.getByRole("complementary", { name: "実行パネル" });
+
+    // Act
+    await userEvent.click(await within(aside).findByRole("button", { name: /この出力で続ける/ }));
+
+    // Assert
+    expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveValue("/videos/out.mp4");
+    expect(within(aside).getByRole("region", { name: "実行状況" })).toHaveTextContent("未実行");
+  });
+
+  it("別の操作に切り替えても、選んだ入力ファイルはそのまま使う", async () => {
+    // Arrange
+    renderApp();
+    await selectOperation(/動画を切り出す/);
+    await chooseInputFile();
+
+    // Act
+    await selectOperation(/動画を圧縮する/);
+
+    // Assert
+    expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveValue(
+      "/home/user/videos/旅行_2026.mp4",
+    );
+    expect(screen.getByRole("textbox", { name: "出力ファイル" })).toHaveValue(
+      "/home/user/videos/旅行_2026-compressed.mp4",
+    );
+  });
+
+  it("ffmpeg が無いと、入力と確認はでき、「実行する」だけ押せない", async () => {
+    // Arrange
+    respondHealth({ ffmpeg: false, ffprobe: true });
+    renderApp();
+    await selectOperation(/音量を調整する/);
+
+    // Act
+    await chooseInputFile();
+
+    // Assert
+    expect(await screen.findByRole("textbox", { name: "ffmpeg コマンド" })).toBeInTheDocument();
+    const run = screen.getByRole("button", { name: "実行する" });
+    expect(run).toBeDisabled();
+    expect(run).toHaveAccessibleDescription("ffmpeg が見つからないため実行できません");
   });
 
   it("操作を選び、ダイアログでフォルダを移動して動画を選ぶと、入力欄にパスが入りメディア情報が出る", async () => {
@@ -113,7 +219,8 @@ describe("App", () => {
     await userEvent.click(within(sidebar).getByRole("button", { name: /動画を切り出す/ }));
 
     // Act
-    await userEvent.click(screen.getByRole("button", { name: "参照…" }));
+    const section = within(screen.getByRole("group", { name: /入力ファイル/ }));
+    await userEvent.click(section.getByRole("button", { name: "参照…" }));
     const dialog = within(await screen.findByRole("dialog"));
     await userEvent.click(await dialog.findByRole("option", { name: /videos/ }));
     await userEvent.dblClick(await dialog.findByRole("option", { name: /旅行_2026\.mp4/ }));
@@ -136,7 +243,8 @@ describe("App", () => {
     await userEvent.click(within(sidebar).getByRole("button", { name: /音量を調整する/ }));
 
     // Assert
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("音量を調整する");
+    expect(screen.getByRole("heading", { name: "音量を調整する" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "動画を切り出す" })).not.toBeInTheDocument();
     expect(within(sidebar).getByRole("button", { name: /動画を切り出す/ })).not.toHaveAttribute(
       "aria-current",
     );

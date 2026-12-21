@@ -4,10 +4,9 @@ describe("parseTimeInput", () => {
   it.each([
     ["90", 90],
     ["0", 0],
-    ["90.5", 90.5],
     ["00:01:30", 90],
     ["01:02:03", 3723],
-    ["00:00:01.25", 1.25],
+    ["99:59:59", 359_999],
     [" 90 ", 90],
   ])("%s を %d 秒と読む", (raw, expected) => {
     expect(parseTimeInput(raw)).toBe(expected);
@@ -15,6 +14,14 @@ describe("parseTimeInput", () => {
 
   it.each(["", "abc", "1:30", "00:60:00", "00:00:60", "-5", "1e3", "00:01:30:00", "90."])(
     "%s は形式が違うので undefined を返す",
+    (raw) => {
+      expect(parseTimeInput(raw)).toBeUndefined();
+    },
+  );
+
+  // API（validation/value_validators.py の parse_time_input）は整数の秒と、時・分・秒が 2 桁ずつの形しか受け付けない。
+  it.each(["90.5", "00:00:01.25", "100:00:00"])(
+    "API が受け付けない %s は undefined を返す",
     (raw) => {
       expect(parseTimeInput(raw)).toBeUndefined();
     },

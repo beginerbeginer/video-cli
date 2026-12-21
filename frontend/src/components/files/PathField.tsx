@@ -13,6 +13,8 @@ export interface PathFieldProps {
   description?: string;
   error?: string;
   disabled?: boolean;
+  // 入力欄の id。フォームのエラーの一覧から、この欄へ移るときに使う（field-<API の項目名>）。省くと自動で作る。
+  id?: string;
 }
 
 // 入力欄の外にいるあいだは、末尾（ファイル名）が見えるように横へ送る。
@@ -32,9 +34,11 @@ export function PathField({
   description,
   error,
   disabled = false,
+  id,
 }: PathFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const inputId = useId();
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
   const descriptionId = `${inputId}-description`;
   const errorId = `${inputId}-error`;
   const describedBy = [

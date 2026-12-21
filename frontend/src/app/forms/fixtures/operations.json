@@ -1,0 +1,143 @@
+{
+  "trim": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "start_raw": "",
+      "end_raw": "",
+      "output_file": "./output-trimmed.mp4"
+    },
+    "choices": {}
+  },
+  "concat": {
+    "defaults": {
+      "input_files": [],
+      "output_file": "./output-merged.mp4"
+    },
+    "choices": {}
+  },
+  "resize": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "width_raw": "1280",
+      "height_raw": "720",
+      "output_file": "./output-resized.mp4"
+    },
+    "choices": {}
+  },
+  "volume": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "volume_raw": "1.5",
+      "output_file": "./output-volume.mp4"
+    },
+    "choices": {}
+  },
+  "audio_extract": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "output_file": "./output-audio.mp3"
+    },
+    "choices": {}
+  },
+  "thumbnail": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "timestamp_raw": "0",
+      "output_file": "./output-thumbnail.jpg"
+    },
+    "choices": {}
+  },
+  "gif": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "fps_raw": "10",
+      "width_raw": "480",
+      "output_file": "./output.gif"
+    },
+    "choices": {}
+  },
+  "speed": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "speed_raw": "2.0",
+      "output_file": "./output-speed.mp4"
+    },
+    "choices": {}
+  },
+  "mute": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "output_file": "./output-muted.mp4"
+    },
+    "choices": {}
+  },
+  "convert": {
+    "defaults": {
+      "input_file": "./input.mov",
+      "output_file": "./output.mp4"
+    },
+    "choices": {}
+  },
+  "rotate": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "direction": "right90",
+      "output_file": "./output-rotated.mp4"
+    },
+    "choices": {
+      "direction": [
+        {
+          "value": "right90",
+          "label": "右に90°回転"
+        },
+        {
+          "value": "left90",
+          "label": "左に90°回転"
+        },
+        {
+          "value": "rot180",
+          "label": "180°回転"
+        },
+        {
+          "value": "hflip",
+          "label": "左右反転（水平）"
+        },
+        {
+          "value": "vflip",
+          "label": "上下反転（垂直）"
+        }
+      ]
+    }
+  },
+  "info": {
+    "defaults": null,
+    "choices": {}
+  },
+  "crop": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "width": 1280,
+      "height": 720,
+      "x": 0,
+      "y": 0,
+      "output_file": "./output-cropped.mp4"
+    },
+    "choices": {}
+  },
+  "compress": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "crf_raw": "23",
+      "output_file": "./output-compressed.mp4"
+    },
+    "choices": {}
+  },
+  "fps": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "fps_raw": "30",
+      "output_file": "./output-fps.mp4"
+    },
+    "choices": {}
+  }
+}

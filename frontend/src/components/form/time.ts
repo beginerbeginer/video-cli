@@ -1,5 +1,8 @@
-const SECONDS_PATTERN = /^\d+(?:\.\d+)?$/;
-const HMS_PATTERN = /^(\d{2,}):([0-5]\d):([0-5]\d(?:\.\d+)?)$/;
+// API（validation/value_validators.py の parse_time_input）にそろえ、整数の秒と、時・分・秒が 2 桁ずつの形だけを受け付ける。
+// Why not 小数も受け付けて API を広げる: CLI も同じ検証を使い、切り出す範囲（domain の TrimRange）も整数の秒で持つ。
+// 画面だけ小数を通すと、正しいと言った値が実行で 422 になる。
+const SECONDS_PATTERN = /^\d+$/;
+const HMS_PATTERN = /^(\d{2}):([0-5]\d):([0-5]\d)$/;
 
 // Number() だけで読むと "1e3" や "-5"、"0x10" まで数値として通ってしまい、
 // API（validation/value_validators.py の parse_time_input）が受け付けない形を画面で正しいと言ってしまう。

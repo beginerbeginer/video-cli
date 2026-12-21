@@ -99,6 +99,38 @@ describe("componentCatalog", () => {
     expect(statuses).toStrictEqual(names.map(() => "画面で使用中"));
   });
 
+  it("#96 で画面に組み込んだフォームの部品は画面で使用中になっている", () => {
+    // Arrange
+    const names = [
+      "Input",
+      "FormField",
+      "TimeInput",
+      "TrimRangeBar",
+      "NumberField",
+      "PresetGroup",
+      "CrfField",
+      "CommandPreview",
+      "OutputExistsWarning",
+      "OperationFormLayout",
+    ];
+
+    // Act
+    const statuses = names.map(
+      (name) => componentCatalog.find((entry) => entry.name === name)?.status,
+    );
+
+    // Assert
+    expect(statuses).toStrictEqual(names.map(() => "画面で使用中"));
+  });
+
+  it("#97 で使う回転の向きの部品は、まだ作成済みのまま", () => {
+    // Arrange / Act
+    const status = componentCatalog.find((entry) => entry.name === "RotateDirectionPicker")?.status;
+
+    // Assert
+    expect(status).toBe("作成済み");
+  });
+
   it("部品名が重複していない", () => {
     const names = componentCatalog.map((entry) => entry.name);
 

@@ -46,6 +46,18 @@ export const Pending: Story = {
   },
 };
 
+export const WithoutDetails: Story = {
+  name: "サイズと更新日時が分からない",
+  args: { sizeBytes: undefined, modifiedAt: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("出力ファイルがすでにあります")).toBeInTheDocument();
+    await expect(canvas.queryByText("サイズ")).not.toBeInTheDocument();
+    await expect(canvas.queryByText("更新日時")).not.toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "上書きする" })).toBeEnabled();
+  },
+};
+
 export const Overwrite: Story = {
   name: "上書きを選んだ",
   args: { decision: "overwrite" },

@@ -9,8 +9,10 @@ export type OutputExistsDecision = "pending" | "overwrite";
 
 export interface OutputExistsWarningProps {
   path: string;
-  sizeBytes: number;
-  modifiedAt: Date;
+  // 画面がフォルダの一覧から引くので、読み込み中や読めなかったときは分からない。そのときは出さない。
+  // Why not 分かるまで警告を出さない: 実行は「上書きするか別の名前にするか」を選ぶまで止めるので、選べる形を先に出す。
+  sizeBytes?: number | undefined;
+  modifiedAt?: Date | undefined;
   // "overwrite" のときだけ、画面は API に overwrite: true を送る（#89）。
   decision: OutputExistsDecision;
   onOverwrite: () => void;
@@ -44,16 +46,22 @@ export function OutputExistsWarning({
             出力ファイルがすでにあります
           </h3>
           <p className="font-mono break-all">{path}</p>
-          <dl className="flex flex-wrap gap-x-4 gap-y-1">
-            <div className="flex gap-1">
-              <dt>サイズ</dt>
-              <dd>{formatFileSize(sizeBytes)}</dd>
-            </div>
-            <div className="flex gap-1">
-              <dt>更新日時</dt>
-              <dd>{formatDateTime(modifiedAt)}</dd>
-            </div>
-          </dl>
+          {sizeBytes === undefined && modifiedAt === undefined ? undefined : (
+            <dl className="flex flex-wrap gap-x-4 gap-y-1">
+              {sizeBytes === undefined ? undefined : (
+                <div className="flex gap-1">
+                  <dt>サイズ</dt>
+                  <dd>{formatFileSize(sizeBytes)}</dd>
+                </div>
+              )}
+              {modifiedAt === undefined ? undefined : (
+                <div className="flex gap-1">
+                  <dt>更新日時</dt>
+                  <dd>{formatDateTime(modifiedAt)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
         </div>
       </div>
       {decision === "pending" ? (

@@ -48,7 +48,7 @@ export function TimeInput({
   value,
   onChange,
   durationSeconds,
-  description = "秒数 または HH:MM:SS（例: 90、00:01:30。小数も可）",
+  description = "秒数 または HH:MM:SS（例: 90、00:01:30）",
   error,
   disabled,
 }: TimeInputProps) {
@@ -71,7 +71,7 @@ export function TimeInput({
         <Input
           {...control}
           type="text"
-          inputMode="decimal"
+          inputMode="numeric"
           autoComplete="off"
           placeholder="00:00:00"
           className="font-mono"

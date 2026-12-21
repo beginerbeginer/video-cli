@@ -1,0 +1,352 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+
+import { createQueryClient } from "@/api/query-client";
+import type { components } from "@/api/schema";
+import { LAST_FOLDER_KEY } from "@/app/files/last-folder";
+import { fakeCommandText, server } from "@/test/msw-server";
+
+import { operationSummaryOf } from "./fixtures";
+import { operationForms } from "./operation-forms";
+import { OperationForm } from "./OperationForm";
+
+import type { OperationFormProps } from "./OperationForm";
+
+type Schemas = components["schemas"];
+
+const VIDEO = "/home/user/videos/旅行_2026.mp4";
+const SUGGESTED_OUTPUT = "/home/user/videos/旅行_2026-volume.mp4";
+
+function renderForm(props: Partial<OperationFormProps> = {}) {
+  const onStart = vi.fn<OperationFormProps["onStart"]>(() =>
+    Promise.resolve({ ok: true, jobId: "job-1" }),
+  );
+  render(
+    <QueryClientProvider client={createQueryClient({ retry: false })}>
+      <OperationForm
+        operation={operationSummaryOf("volume", "音量を調整する")}
+        definition={operationForms.volume}
+        onStart={onStart}
+        {...props}
+      />
+    </QueryClientProvider>,
+  );
+  return { onStart };
+}
+
+async function chooseInputFile(name = /旅行_2026\.mp4/) {
+  const section = within(screen.getByRole("group", { name: /入力ファイル/ }));
+  await userEvent.click(section.getByRole("button", { name: "参照…" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await userEvent.dblClick(await dialog.findByRole("option", { name }));
+}
+
+const runButton = () => screen.getByRole("button", { name: "実行する" });
+const commandBox = () => screen.findByRole("textbox", { name: "ffmpeg コマンド" });
+const outputBox = () => screen.getByRole("textbox", { name: "出力ファイル" });
+
+// preview に送った params を、送った順に残す。
+function recordPreviews(response: (parameters: Record<string, unknown>) => Response | undefined) {
+  const sent: Record<string, unknown>[] = [];
+  server.use(
+    http.post("/api/operations/:operation/preview", async ({ request }) => {
+      const { params } = (await request.json()) as Schemas["PreviewRequest"];
+      sent.push(params);
+      return response(params);
+    }),
+  );
+  return sent;
+}
+
+function previewResponse(parameters: Record<string, unknown>, doesOutputExist = false) {
+  return HttpResponse.json<Schemas["PreviewResponse"]>({
+    command: [],
+    command_text: fakeCommandText(parameters),
+    output_exists: doesOutputExist,
+  });
+}
+
+describe("OperationForm", () => {
+  beforeEach(() => {
+    localStorage.setItem(LAST_FOLDER_KEY, "/home/user/videos");
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it("入力ファイルを選ぶまでは、設定と出力が無効で、実行できない理由が出る", () => {
+    // Arrange / Act
+    renderForm();
+
+    // Assert
+    expect(screen.getByRole("spinbutton", { name: "音量の倍率" })).toBeDisabled();
+    expect(outputBox()).toBeDisabled();
+    expect(runButton()).toBeDisabled();
+    expect(runButton()).toHaveAccessibleDescription("入力ファイルを選ぶと実行できます");
+  });
+
+  it("設定の欄は /api/operations の既定値で始まる", () => {
+    // Arrange / Act
+    renderForm();
+
+    // Assert
+    expect(screen.getByRole("spinbutton", { name: "音量の倍率" })).toHaveValue(1.5);
+  });
+
+  it("入力ファイルを選ぶと、同じフォルダに出力ファイルの名前を提案する", async () => {
+    // Arrange
+    renderForm();
+
+    // Act
+    await chooseInputFile();
+
+    // Assert
+    expect(outputBox()).toHaveValue(SUGGESTED_OUTPUT);
+  });
+
+  it("出力ファイルを手で直したあとは、入力ファイルを変えても出力ファイルを書き換えない", async () => {
+    // Arrange
+    renderForm();
+    await chooseInputFile();
+    await userEvent.clear(outputBox());
+    await userEvent.type(outputBox(), "/home/user/videos/my.mp4");
+
+    // Act
+    await chooseInputFile(/会議の録画\.mov/);
+
+    // Assert
+    expect(outputBox()).toHaveValue("/home/user/videos/my.mp4");
+  });
+
+  it("提案のままなら、入力ファイルを変えると出力ファイルの提案も変わる", async () => {
+    // Arrange
+    renderForm();
+    await chooseInputFile();
+
+    // Act
+    await chooseInputFile(/会議の録画\.mov/);
+
+    // Assert
+    expect(outputBox()).toHaveValue("/home/user/videos/会議の録画-volume.mp4");
+  });
+
+  it("入力を少し待ってから preview を呼び、生成されるコマンドを出す", async () => {
+    // Arrange
+    const sent = recordPreviews((parameters) => previewResponse(parameters));
+    renderForm();
+    await chooseInputFile();
+    const volume = screen.getByRole("spinbutton", { name: "音量の倍率" });
+
+    // Act
+    await userEvent.clear(volume);
+    await userEvent.type(volume, "2.5");
+
+    // Assert
+    await waitFor(async () => {
+      expect(await commandBox()).toHaveValue(
+        `ffmpeg -i ${VIDEO} volume_raw=2.5 ${SUGGESTED_OUTPUT}`,
+      );
+    });
+    // 打っている途中の "2" や "2." では呼ばない。
+    expect(sent.map((parameters) => parameters["volume_raw"])).not.toContain("2.");
+    expect(sent.at(-1)).toStrictEqual({
+      input_file: VIDEO,
+      volume_raw: "2.5",
+      output_file: SUGGESTED_OUTPUT,
+    });
+  });
+
+  it("preview の 422 を項目の横とエラーの一覧に出し、実行できなくする", async () => {
+    // Arrange
+    recordPreviews(() =>
+      HttpResponse.json(
+        {
+          errors: [
+            { field: "volume_raw", message: "音量倍率 は 0.0〜10.0 の範囲で入力してください。" },
+          ],
+        },
+        { status: 422 },
+      ),
+    );
+    renderForm();
+
+    // Act
+    await chooseInputFile();
+
+    // Assert
+    const volume = screen.getByRole("spinbutton", { name: "音量の倍率" });
+    await waitFor(() => {
+      expect(volume).toHaveAccessibleDescription(
+        expect.stringContaining("音量倍率 は 0.0〜10.0 の範囲で入力してください。"),
+      );
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "音量の倍率: 音量倍率 は 0.0〜10.0 の範囲で入力してください。",
+    );
+    expect(runButton()).toBeDisabled();
+    expect(screen.getByRole("region", { name: "実行するコマンド" })).toHaveTextContent(
+      "入力のエラーを直すと、コマンドを表示します。",
+    );
+  });
+
+  it("エラーの一覧で入力ファイルのエラーを押すと、入力ファイルの欄に移る", async () => {
+    // Arrange
+    recordPreviews(() =>
+      HttpResponse.json(
+        { errors: [{ field: "input_file", message: "対応していない拡張子です。" }] },
+        { status: 422 },
+      ),
+    );
+    renderForm();
+    await chooseInputFile();
+    const summary = within(await screen.findByRole("alert"));
+
+    // Act
+    await userEvent.click(summary.getByRole("link", { name: /入力ファイル/ }));
+
+    // Assert
+    expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveFocus();
+  });
+
+  it("入力ファイルの 422 は、入力ファイルの欄の下に出す", async () => {
+    // Arrange
+    recordPreviews(() =>
+      HttpResponse.json(
+        { errors: [{ field: "input_file", message: "対応していない拡張子です。" }] },
+        { status: 422 },
+      ),
+    );
+    renderForm();
+
+    // Act
+    await chooseInputFile();
+
+    // Assert
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveAccessibleDescription(
+        "対応していない拡張子です。",
+      );
+    });
+  });
+
+  it("出力ファイルがすでにあると警告し、上書きを選ぶまで実行できない", async () => {
+    // Arrange
+    recordPreviews((parameters) => previewResponse(parameters, true));
+    renderForm();
+    await chooseInputFile();
+
+    // Act
+    const warning = await screen.findByRole("region", { name: "出力ファイルがすでにあります" });
+
+    // Assert
+    expect(runButton()).toBeDisabled();
+    expect(runButton()).toHaveAccessibleDescription("上書きするか、別の名前にしてください");
+    await userEvent.click(within(warning).getByRole("button", { name: "上書きする" }));
+    expect(runButton()).toBeEnabled();
+  });
+
+  it("上書きの警告には、フォルダの一覧から引いたサイズと更新日時を出す", async () => {
+    // Arrange
+    recordPreviews((parameters) => previewResponse(parameters, true));
+    renderForm();
+    await chooseInputFile();
+
+    // Act
+    await userEvent.clear(outputBox());
+    await userEvent.type(outputBox(), "/home/user/videos/out.mp4");
+
+    // Assert
+    const warning = await screen.findByRole("region", { name: "出力ファイルがすでにあります" });
+    expect(await within(warning).findByText("73.4 MB")).toBeInTheDocument();
+  });
+
+  it("「別の名前にする」で、出力ファイルを -2 を付けた名前に変える", async () => {
+    // Arrange
+    recordPreviews((parameters) =>
+      previewResponse(parameters, parameters["output_file"] === SUGGESTED_OUTPUT),
+    );
+    renderForm();
+    await chooseInputFile();
+    const warning = await screen.findByRole("region", { name: "出力ファイルがすでにあります" });
+
+    // Act
+    await userEvent.click(within(warning).getByRole("button", { name: /別の名前にする/ }));
+
+    // Assert
+    expect(outputBox()).toHaveValue("/home/user/videos/旅行_2026-volume-2.mp4");
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("region", { name: "出力ファイルがすでにあります" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it("「実行する」で、操作・params・上書きの有無を渡す", async () => {
+    // Arrange
+    recordPreviews((parameters) => previewResponse(parameters, true));
+    const { onStart } = renderForm();
+    await chooseInputFile();
+    const warning = await screen.findByRole("region", { name: "出力ファイルがすでにあります" });
+    await userEvent.click(within(warning).getByRole("button", { name: "上書きする" }));
+
+    // Act
+    await userEvent.click(runButton());
+
+    // Assert
+    expect(onStart).toHaveBeenCalledWith({
+      operation: "volume",
+      params: { input_file: VIDEO, volume_raw: "1.5", output_file: SUGGESTED_OUTPUT },
+      overwrite: true,
+    });
+  });
+
+  it("実行で返った項目のエラーは項目の横に、項目の無いエラーはフォームの下に出す", async () => {
+    // Arrange
+    const onStart = vi.fn<OperationFormProps["onStart"]>(() =>
+      Promise.resolve({
+        ok: false,
+        errors: [
+          { field: "output_file", message: "出力先のフォルダが存在しません。" },
+          { message: "API につながらず、ジョブを始められませんでした。" },
+        ],
+      }),
+    );
+    renderForm({ onStart });
+    await chooseInputFile();
+    await commandBox();
+
+    // Act
+    await userEvent.click(runButton());
+
+    // Assert
+    expect(outputBox()).toHaveAccessibleDescription("出力先のフォルダが存在しません。");
+    expect(
+      screen.getByText("API につながらず、ジョブを始められませんでした。"),
+    ).toBeInTheDocument();
+  });
+
+  it("実行できない理由（ffmpeg が無いなど）を渡すと、実行ボタンを押せずに理由を出す", async () => {
+    // Arrange
+    renderForm({ runDisabledReason: "ffmpeg が見つからないため実行できません" });
+
+    // Act
+    await chooseInputFile();
+    await commandBox();
+
+    // Assert
+    expect(runButton()).toBeDisabled();
+    expect(runButton()).toHaveAccessibleDescription("ffmpeg が見つからないため実行できません");
+  });
+
+  it("はじめの入力ファイルを渡すと、その入力と提案した出力ファイルで始まる", () => {
+    // Arrange / Act
+    renderForm({ initialInputFile: VIDEO });
+
+    // Assert
+    expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveValue(VIDEO);
+    expect(outputBox()).toHaveValue(SUGGESTED_OUTPUT);
+  });
+});
