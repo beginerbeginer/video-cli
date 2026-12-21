@@ -129,7 +129,9 @@ export default defineConfig([
         {
           // props は React の、utils は shadcn/ui の（`@/lib/utils` を前提に部品を生成する）決まった名前なので、
           // ルールを切らずにこの 2 語だけ置き換え対象から外す。
-          replacements: { props: false, utils: false },
+          // ref も外す。@eslint-react は useRef の変数を `ref` か `〜Ref` で終えるよう求めるので、
+          // `reference` に直させると両立しない。名前がぶつかったら React の決まりを優先する。
+          replacements: { props: false, utils: false, ref: false },
         },
       ],
     },
@@ -143,6 +145,24 @@ export default defineConfig([
       jsxA11y.configs.strict,
       reactRefresh.configs.vite(),
     ],
+    // strict-type-checked に入っていない残りの 12 も error で効かせ、プラグインの全ルールを使う。
+    // Why not configs.all: 名前で並べておけば、プラグインの版上げで増えたルールが黙って効き始めることがない。
+    // globals と refs は react-hooks の同名のルールと重なり、同じ違反が 2 回出ることがある。
+    // それでも片方を切らないのは、どちらにも相手が見逃す書き方があるため（ref を関数に渡して読む、など）。
+    rules: {
+      "@eslint-react/globals": "error",
+      "@eslint-react/immutability": "error",
+      "@eslint-react/refs": "error",
+      "@eslint-react/no-duplicate-key": "error",
+      "@eslint-react/no-unused-state": "error",
+      "@eslint-react/no-missing-component-display-name": "error",
+      "@eslint-react/no-missing-context-display-name": "error",
+      "@eslint-react/dom-no-string-style-prop": "error",
+      "@eslint-react/dom-no-unknown-property": "error",
+      "@eslint-react/no-implicit-children": "error",
+      "@eslint-react/no-implicit-key": "error",
+      "@eslint-react/no-implicit-ref": "error",
+    },
   },
   {
     // shadcn/ui の生成物は buttonVariants などコンポーネント以外も export する流儀なので、

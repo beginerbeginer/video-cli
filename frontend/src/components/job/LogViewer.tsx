@@ -1,13 +1,8 @@
-import { useId, useLayoutEffect, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
 import { isNearBottom } from "./scroll";
-
-// Why not effect の中で直接代入する: 要素を state で持っているため、react-hooks が「state の書き換え」として止める。
-function scrollToBottom(element: HTMLElement) {
-  element.scrollTop = element.scrollHeight;
-}
 
 export interface LogViewerProps {
   lines: readonly string[];
@@ -19,17 +14,17 @@ export interface LogViewerProps {
 export function LogViewer({ lines, onCopy, defaultOpen = true }: LogViewerProps) {
   const [open, setOpen] = useState(defaultOpen);
   const logId = useId();
-  // Why not useRef: unicorn は `ref` を `reference` に直させ、@eslint-react は `ref` か `〜Ref` を求めるので両立しない。
-  // コールバック ref で要素を state に持てば、どちらの命名の決まりにもかからない。
-  const [element, setElement] = useState<HTMLTextAreaElement>();
+  const logRef = useRef<HTMLTextAreaElement>(null);
   // スクロールのたびに同じ値を set しても、React は再描画しないので、state で持っても重くならない。
   const [follow, setFollow] = useState(true);
 
+  // open は effect の中で読まないが、依存から外すと、開き直して作り直された textarea を最下行へ送れない。
   useLayoutEffect(() => {
-    if (element !== undefined && follow) {
-      scrollToBottom(element);
+    const log = logRef.current;
+    if (log !== null && follow) {
+      log.scrollTop = log.scrollHeight;
     }
-  }, [element, lines, open, follow]);
+  }, [lines, open, follow]);
 
   return (
     <section className="flex flex-col gap-2">
@@ -64,9 +59,7 @@ export function LogViewer({ lines, onCopy, defaultOpen = true }: LogViewerProps)
         // Why not role="log" の div: スクロールする枠にキーボードで入れるよう tabIndex を付けることになり、
         // 対話しない要素へのフォーカスになる。読み取り専用の textarea なら、フォーカス・スクロール・範囲選択が標準でできる。
         <textarea
-          ref={(node) => {
-            setElement(node ?? undefined);
-          }}
+          ref={logRef}
           id={logId}
           readOnly
           aria-label="ffmpeg のログ"
