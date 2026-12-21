@@ -34,6 +34,9 @@ const ToggleGroupContext = React.createContext<VariantProps<typeof toggleVariant
   size: "default",
   variant: "default",
 });
+// shadcn/ui の生成物には無い行（生成し直したら足し直す）。このディレクトリだけ
+// no-missing-context-display-name を外す案もあるが、1 行で済むのでルールは効かせたままにする。
+ToggleGroupContext.displayName = "ToggleGroupContext";
 
 function ToggleGroup({
   className,

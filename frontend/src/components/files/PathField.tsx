@@ -1,5 +1,5 @@
 import { FolderOpenIcon } from "lucide-react";
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +33,7 @@ export function PathField({
   error,
   disabled = false,
 }: PathFieldProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const descriptionId = `${inputId}-description`;
   const errorId = `${inputId}-error`;
@@ -43,6 +44,12 @@ export function PathField({
     .filter((id) => id !== undefined)
     .join(" ");
 
+  // 描画のたびに呼ばれるコールバック ref で送る案もあるが、値と関係のない描画でも動き、
+  // 何をきっかけに送るのかが読み取りにくい。値が変わったときだけ送り直す。
+  useLayoutEffect(() => {
+    showFileName(inputRef.current);
+  }, [value]);
+
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={inputId} className="text-sm font-medium">
@@ -50,12 +57,7 @@ export function PathField({
       </label>
       <div className="flex gap-2">
         <Input
-          // useRef と useEffect([value]) で送る案もあるが、unicorn（inputRef を inputReference に直す）と
-          // @eslint-react（ref の名前は Ref で終わる）の命名ルールが両立しない。
-          // 毎回作り直すコールバック ref は描画のたびに呼ばれるので、値が変わったあとも末尾へ送れる。
-          ref={(input) => {
-            showFileName(input);
-          }}
+          ref={inputRef}
           id={inputId}
           type="text"
           value={value}
