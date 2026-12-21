@@ -60,7 +60,7 @@ API（`api/`）を変えたら、必ず `npm run gen:api` を実行して、両�
 
 ### ファイル選択（#94）
 
-部品（`PathField`・`FileBrowserDialog`・`MediaInfoPanel`）を API につないだものは `src/features/files/` に置く。各操作のフォームからはここを使う。
+部品（`PathField`・`FileBrowserDialog`・`MediaInfoPanel`）を API につないだものは `src/app/files/` に置く。各操作のフォームからはここを使う。
 
 | 使うもの          | 用途                                                                        |
 | ----------------- | --------------------------------------------------------------------------- |

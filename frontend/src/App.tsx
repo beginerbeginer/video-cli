@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { healthQuery, operationGroupsQuery, operationsQuery } from "@/api/queries";
+import { InputFileSection } from "@/app/files/InputFileSection";
 import { jobIdFromSearch } from "@/app/job/job-from-url";
 import { JobArea } from "@/app/job/JobArea";
 import { useJobSession } from "@/app/job/use-job-session";
@@ -11,7 +12,6 @@ import { HealthBanner } from "@/components/layout/HealthBanner";
 import { OperationPlaceholder } from "@/components/layout/OperationPlaceholder";
 import { OperationSidebar } from "@/components/layout/OperationSidebar";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { InputFileSection } from "@/features/files/InputFileSection";
 
 const FFMPEG_INSTALL_GUIDE_URL = "https://ffmpeg.org/download.html";
 
