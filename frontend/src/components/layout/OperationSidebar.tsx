@@ -1,5 +1,6 @@
 import { useId } from "react";
 
+import { Button } from "@/components/ui/button";
 import type { OperationGroup, OperationSummary } from "@/lib/api-types";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +11,10 @@ export interface OperationSidebarProps {
   groups: readonly OperationGroup[];
   selectedId?: string | undefined;
   onSelect: (id: string) => void;
+  // 一覧は API から取るので、届くまでと失敗したときの表示も部品が持つ。
+  loading?: boolean;
+  errorMessage?: string | undefined;
+  onRetry?: () => void;
 }
 
 export function OperationSidebar({
@@ -17,8 +22,32 @@ export function OperationSidebar({
   groups,
   selectedId,
   onSelect,
+  loading = false,
+  errorMessage,
+  onRetry,
 }: OperationSidebarProps) {
   const baseId = useId();
+
+  if (errorMessage !== undefined) {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-2 p-3 text-sm">
+        <p>{errorMessage}</p>
+        {onRetry !== undefined && (
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            もう一度読み込む
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <p role="status" className="p-3 text-sm text-muted-foreground">
+        操作の一覧を読み込んでいます…
+      </p>
+    );
+  }
 
   return (
     <nav aria-label="操作" className="flex flex-col gap-4 p-3">

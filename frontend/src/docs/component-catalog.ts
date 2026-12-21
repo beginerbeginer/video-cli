@@ -17,8 +17,14 @@ export interface ComponentCatalogEntry {
 // 部品を作ったら status を「作成済み」に、画面に組み込んだら「画面で使用中」に変える。
 export const componentCatalog: ComponentCatalogEntry[] = [
   // #86 雛形で入った shadcn/ui の部品
-  { name: "Button", summary: "ボタン（shadcn/ui）", issue: 86, usedIn: [90], status: "作成済み" },
-  { name: "Card", summary: "カード（shadcn/ui）", issue: 86, usedIn: [90], status: "作成済み" },
+  {
+    name: "Button",
+    summary: "ボタン（shadcn/ui）",
+    issue: 86,
+    usedIn: [90],
+    status: "画面で使用中",
+  },
+  { name: "Card", summary: "カード（shadcn/ui）", issue: 86, usedIn: [90], status: "画面で使用中" },
 
   // #106 画面の枠とファイル選択
   {
@@ -26,28 +32,36 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     summary: "ヘッダー・サイドバー・メイン領域の枠。スマホ幅ではサイドバーを開閉",
     issue: 106,
     usedIn: [90],
-    status: "作成済み",
+    status: "画面で使用中",
   },
   {
     name: "OperationSidebar",
-    summary: "操作の一覧。選んでいる操作が分かる",
+    summary: "操作の一覧。選んでいる操作が分かる。読み込み中とエラーの表示つき",
     issue: 106,
     usedIn: [90],
-    status: "作成済み",
+    status: "画面で使用中",
   },
   {
     name: "HealthBanner",
     summary: "ffmpeg / ffprobe が無いときの警告",
     issue: 106,
     usedIn: [90],
-    status: "作成済み",
+    status: "画面で使用中",
   },
   {
     name: "ThemeToggle",
     summary: "ライト / ダーク / システムに合わせる、の切り替え",
     issue: 106,
     usedIn: [90],
-    status: "作成済み",
+    status: "画面で使用中",
+  },
+  // #90 画面の枠を組むときに足りなかった部品
+  {
+    name: "OperationPlaceholder",
+    summary: "選んだ操作の名前と「準備中」。何も選んでいないときは選ぶよう案内する",
+    issue: 90,
+    usedIn: [90],
+    status: "画面で使用中",
   },
   {
     name: "PathField",

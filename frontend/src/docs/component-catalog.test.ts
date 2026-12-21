@@ -52,6 +52,27 @@ describe("componentCatalog", () => {
     expect(statuses).toStrictEqual(names.map(() => "作成済み"));
   });
 
+  it("#90 で画面に組み込んだ部品は画面で使用中になっている", () => {
+    // Arrange
+    const names = [
+      "Button",
+      "Card",
+      "AppShell",
+      "OperationSidebar",
+      "HealthBanner",
+      "ThemeToggle",
+      "OperationPlaceholder",
+    ];
+
+    // Act
+    const statuses = names.map(
+      (name) => componentCatalog.find((entry) => entry.name === name)?.status,
+    );
+
+    // Assert
+    expect(statuses).toStrictEqual(names.map(() => "画面で使用中"));
+  });
+
   it("部品名が重複していない", () => {
     const names = componentCatalog.map((entry) => entry.name);
 

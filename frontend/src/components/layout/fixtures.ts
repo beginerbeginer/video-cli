@@ -1,6 +1,6 @@
 import type { OperationGroup, OperationSummary } from "@/lib/api-types";
 
-// #88 で GET /api/operations が返す予定のまとまりと操作。ストーリーとテストで使う仮のデータ。
+// GET /api/operation-groups と /api/operations が返すまとまりと操作（domain/operations.py）の写し。ストーリーとテストで使う。
 export const operationGroups: OperationGroup[] = [
   { id: "cut_join", label: "切る・つなぐ", order: 1 },
   { id: "look_format", label: "見た目・形式", order: 2 },

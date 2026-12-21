@@ -26,7 +26,14 @@ const storybookRecommended = storybookConfigs["flat/recommended"] as unknown as 
 
 export default defineConfig([
   // fixtures は「違反を検出できるか」を確かめるための見本なので、普段の lint からは外す。
-  globalIgnores(["dist", "coverage", "storybook-static", "config-tests/fixtures"]),
+  globalIgnores([
+    "dist",
+    "coverage",
+    "storybook-static",
+    "config-tests/fixtures",
+    // openapi-typescript が生成する型。手で直さないので lint の対象から外す（npm run gen:api で作り直す）。
+    "src/api/schema.d.ts",
+  ]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
