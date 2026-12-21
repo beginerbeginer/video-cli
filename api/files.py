@@ -9,7 +9,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from api.paths import PathOutsideRootError, get_allowed_root, is_within_root, resolve_within_root
-from domain.media_info import MediaInfo
+from domain.media_info import AudioStreamInfo, MediaInfo, VideoStreamInfo
 from ffmpeg.probe import ensure_ffprobe_installed, probe_media_info
 from shared.errors import ValidationError
 from validation.file_validators import SUPPORTED_VIDEO_EXTENSIONS, validate_input_file_exists
@@ -40,6 +40,28 @@ class FsList(BaseModel):
 
 class ProbeRequest(BaseModel):
     path: str
+
+
+class ProbeResult(BaseModel):
+    # Why not domain の MediaInfo に size_bytes を足す: CLI と concat の互換性チェックも MediaInfo を使い、
+    # どちらもサイズを要らない。画面に出すためだけの項目なので、probe の応答にだけ足す。
+    path: str
+    duration_seconds: float | None
+    format_name: str | None
+    video: VideoStreamInfo | None
+    audio: AudioStreamInfo | None
+    size_bytes: int
+
+    @classmethod
+    def from_media_info(cls, info: MediaInfo, size_bytes: int) -> "ProbeResult":
+        return cls(
+            path=info.path,
+            duration_seconds=info.duration_seconds,
+            format_name=info.format_name,
+            video=info.video,
+            audio=info.audio,
+            size_bytes=size_bytes,
+        )
 
 
 @contextmanager
@@ -118,10 +140,12 @@ def fs_list(path: str | None = None) -> FsList:
 
 
 @router.post("/probe")
-def probe(request: ProbeRequest) -> MediaInfo:
+def probe(request: ProbeRequest) -> ProbeResult:
     with _errors_for(PATH_FIELD):
         resolved = _resolve_requested(request.path)
         validate_input_file_exists(request.path)
     ensure_ffprobe_installed()
     with _errors_for(PATH_FIELD):
-        return probe_media_info(str(resolved))
+        info = probe_media_info(str(resolved))
+    # Why not ffprobe の format.size を使う: 入れ物によっては返らないことがあり、ファイルの実際の大きさで足りる。
+    return ProbeResult.from_media_info(info, resolved.stat().st_size)

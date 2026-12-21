@@ -58,6 +58,19 @@ API（`api/`）を変えたら、必ず `npm run gen:api` を実行して、両�
 - 画面からは TanStack Query で呼ぶ。クエリは `src/api/queries.ts` にまとめる
 - テストでは MSW（`src/test/msw-server.ts`）で API をモックする。既定は「ffmpeg も ffprobe もある」状態で、テストごとに `server.use(...)` で上書きする。用意していない API を呼ぶとテストが落ちる
 
+### ファイル選択（#94）
+
+部品（`PathField`・`FileBrowserDialog`・`MediaInfoPanel`）を API につないだものは `src/app/files/` に置く。各操作のフォームからはここを使う。
+
+| 使うもの          | 用途                                                                        |
+| ----------------- | --------------------------------------------------------------------------- |
+| `FilePickerField` | パスの入力欄 +「参照」。`mode` は `open`（入力ファイル）か `save`（出力先） |
+| `FileBrowser`     | ダイアログだけ。複数選択（concat）はこれを `mode="multiple"` で使う         |
+| `useMediaInfo`    | `/api/probe` の結果を `MediaInfoPanel` の状態にする                         |
+
+- 最後に開けたフォルダを localStorage（`video-cli:last-folder`）に覚え、次はそこから始める。入力欄ごとには分けず、すべての入力欄で共有する
+- テストの MSW には、Storybook と同じ見本（`src/components/files/fixtures/`）で小さなファイルシステムを用意している（`/home/user` の下に `videos`）
+
 ## 厳しくしている設定
 
 このあと書くコードはすべてこの設定の上で書く。ルールに引っかかったときは、ルールを外さずにコードを直す。

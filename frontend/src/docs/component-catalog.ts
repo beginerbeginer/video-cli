@@ -68,21 +68,21 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     summary: "パスの入力欄と「参照」ボタン。エラー表示つき",
     issue: 106,
     usedIn: [94],
-    status: "作成済み",
+    status: "画面で使用中",
   },
   {
     name: "FileBrowserDialog",
     summary: "フォルダ移動・パンくず。開く / 保存 / 複数選択のモード",
     issue: 106,
     usedIn: [94],
-    status: "作成済み",
+    status: "画面で使用中",
   },
   {
     name: "MediaInfoPanel",
     summary: "長さ・解像度・コーデック・fps・サイズを 1 行の帯で表示",
     issue: 106,
     usedIn: [94],
-    status: "作成済み",
+    status: "画面で使用中",
   },
 
   // #107 フォーム部品

@@ -33,3 +33,7 @@ export function joinPath(directory: string, name: string): string {
   const separator = separatorOf(directory);
   return directory.endsWith(separator) ? `${directory}${name}` : `${directory}${separator}${name}`;
 }
+
+export function fileNameOf(path: string): string {
+  return path.split(separatorOf(path)).at(-1) ?? "";
+}
