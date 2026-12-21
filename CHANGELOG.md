@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/beginerbeginer/video-cli/compare/v0.7.0...v0.8.0) (2026-12-21)
+
+
+### 新機能
+
+* **frontend:** API の型を生成し、操作一覧のサイドバーと ffmpeg のチェックで画面の枠を組む ([#146](https://github.com/beginerbeginer/video-cli/issues/146)) ([7d2752d](https://github.com/beginerbeginer/video-cli/commit/7d2752ddaab708ff0b77084866e1d61aafb75ba1))
+* **frontend:** ジョブの実行パネルを API につなぎ、進捗・キャンセル・ログ・エラーを出す ([#148](https://github.com/beginerbeginer/video-cli/issues/148)) ([d2b70b8](https://github.com/beginerbeginer/video-cli/commit/d2b70b89e31c85bbd27b2a614f80309681168ab9))
+* **frontend:** フォームの部品を Storybook で作る ([#143](https://github.com/beginerbeginer/video-cli/issues/143)) ([fce1b5a](https://github.com/beginerbeginer/video-cli/commit/fce1b5ac393270fda6991f5d5b2f94e295681e58))
+* **frontend:** 実行パネルと concat の部品を Storybook で作る ([#142](https://github.com/beginerbeginer/video-cli/issues/142)) ([b1ff48f](https://github.com/beginerbeginer/video-cli/commit/b1ff48ff0ae5b63b2d5672b1e46fc7f72efaf36c))
+* **frontend:** 画面の枠とファイル選択の部品を Storybook で作る ([#144](https://github.com/beginerbeginer/video-cli/issues/144)) ([b951bb7](https://github.com/beginerbeginer/video-cli/commit/b951bb7eb4bf7ba8abdc33cff68dcf6f16be478b))
+
 ## [0.7.0](https://github.com/beginerbeginer/video-cli/compare/v0.6.0...v0.7.0) (2026-12-18)
 
 
