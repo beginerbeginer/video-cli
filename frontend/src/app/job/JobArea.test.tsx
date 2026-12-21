@@ -129,7 +129,8 @@ describe("JobArea", () => {
     expect(screen.getByRole("textbox", { name: "ffmpeg のログ" })).toHaveValue("frame=100");
     const history = screen.getByRole("region", { name: "このセッションのジョブ" });
     expect(within(history).getByText("out.mp4")).toBeInTheDocument();
-    expect(within(history).getByText("完了")).toBeInTheDocument();
+    // 履歴の状態は、パネルが完了になったあとの effect で追いつくので、待ってから確かめる。
+    expect(await within(history).findByText("完了")).toBeInTheDocument();
   });
 
   it("完了から「この出力で続ける」を押すと、出力ファイルを渡して未実行のパネルに戻る", async () => {
