@@ -1,0 +1,83 @@
+{
+  "videos": {
+    "path": "/home/user/videos",
+    "parent": "/home/user",
+    "entries": [
+      {
+        "name": "clips",
+        "path": "/home/user/videos/clips",
+        "kind": "dir",
+        "size": null,
+        "modified": "2026-12-18T09:12:00+09:00",
+        "is_video": false
+      },
+      {
+        "name": "書き出し",
+        "path": "/home/user/videos/書き出し",
+        "kind": "dir",
+        "size": null,
+        "modified": "2026-12-01T21:40:00+09:00",
+        "is_video": false
+      },
+      {
+        "name": "旅行_2026.mp4",
+        "path": "/home/user/videos/旅行_2026.mp4",
+        "kind": "file",
+        "size": 482344960,
+        "modified": "2026-11-03T18:25:00+09:00",
+        "is_video": true
+      },
+      {
+        "name": "会議の録画.mov",
+        "path": "/home/user/videos/会議の録画.mov",
+        "kind": "file",
+        "size": 1288490188,
+        "modified": "2026-12-10T15:02:00+09:00",
+        "is_video": true
+      },
+      {
+        "name": "out.mp4",
+        "path": "/home/user/videos/out.mp4",
+        "kind": "file",
+        "size": 73400320,
+        "modified": "2026-12-19T22:48:00+09:00",
+        "is_video": true
+      },
+      {
+        "name": "メモ.txt",
+        "path": "/home/user/videos/メモ.txt",
+        "kind": "file",
+        "size": 2048,
+        "modified": "2026-10-30T08:00:00+09:00",
+        "is_video": false
+      }
+    ]
+  },
+  "empty": {
+    "path": "/home/user/videos/空のフォルダ",
+    "parent": "/home/user/videos",
+    "entries": []
+  },
+  "longNames": {
+    "path": "/home/user/videos/2026年の家族旅行/北海道/札幌から小樽までの移動と雪まつりの記録",
+    "parent": "/home/user/videos/2026年の家族旅行/北海道",
+    "entries": [
+      {
+        "name": "とても長いフォルダの名前_編集前の素材をまとめて置いておく場所_2026年12月",
+        "path": "/home/user/videos/2026年の家族旅行/北海道/札幌から小樽までの移動と雪まつりの記録/とても長いフォルダの名前_編集前の素材をまとめて置いておく場所_2026年12月",
+        "kind": "dir",
+        "size": null,
+        "modified": "2026-12-02T10:00:00+09:00",
+        "is_video": false
+      },
+      {
+        "name": "2026-02-08_さっぽろ雪まつり_大通公園の大雪像を正面から撮った長回しの動画_4K_60fps_最終版.mp4",
+        "path": "/home/user/videos/2026年の家族旅行/北海道/札幌から小樽までの移動と雪まつりの記録/2026-02-08_さっぽろ雪まつり_大通公園の大雪像を正面から撮った長回しの動画_4K_60fps_最終版.mp4",
+        "kind": "file",
+        "size": 8589934592,
+        "modified": "2026-02-08T19:30:00+09:00",
+        "is_video": true
+      }
+    ]
+  }
+}
