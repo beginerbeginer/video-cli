@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 
 import { createQueryClient } from "@/api/query-client";
 import { LAST_FOLDER_KEY } from "@/app/files/last-folder";
+import { concatChecks, concatFolder, concatMedia } from "@/app/forms/fixtures/concat";
 import { jobViews } from "@/app/job/fixtures";
 import { server } from "@/test/msw-server";
 import { sseResponse } from "@/test/sse";
@@ -40,6 +41,23 @@ async function chooseInputFile() {
   await userEvent.click(section.getByRole("button", { name: "参照…" }));
   const dialog = within(await screen.findByRole("dialog"));
   await userEvent.dblClick(await dialog.findByRole("option", { name: /旅行_2026\.mp4/ }));
+}
+
+// 結合のフォルダとメディア情報、互換性の確認を、既定の見本に足す。
+function serveConcatApi() {
+  server.use(
+    http.get("/api/fs/list", ({ request }) =>
+      new URL(request.url).searchParams.get("path") === concatFolder.path
+        ? HttpResponse.json(concatFolder)
+        : undefined,
+    ),
+    http.post("/api/probe", async ({ request }) => {
+      const { path } = (await request.json()) as { path: string };
+      const media = Object.values(concatMedia).find((item) => item.path === path);
+      return media === undefined ? undefined : HttpResponse.json(media);
+    }),
+    http.post("/api/concat/check", () => HttpResponse.json(concatChecks.copy)),
+  );
 }
 
 describe("App", () => {
@@ -341,5 +359,74 @@ describe("App", () => {
 
     // Assert
     expect(document.documentElement).not.toHaveClass("dark");
+  });
+
+  describe("concat（結合）", () => {
+    it("「動画を結合する」を選び、2 本追加して実行すると、実行パネルに進み具合が出る", async () => {
+      // Arrange
+      serveConcatApi();
+      const requests: unknown[] = [];
+      server.use(
+        http.post("/api/jobs", async ({ request }) => {
+          requests.push(await request.json());
+          return HttpResponse.json({ job_id: "job-1" }, { status: 202 });
+        }),
+        http.get("/api/jobs/:jobId", () => HttpResponse.json(jobViews.running)),
+        http.get("/api/jobs/:jobId/events", ({ request }) =>
+          sseResponse(
+            [
+              ["status", { status: "running" }],
+              ["progress", { percent: 37, out_time_seconds: 81, speed: "3.0x" }],
+            ],
+            { keepOpenUntil: request.signal },
+          ),
+        ),
+      );
+      localStorage.setItem(LAST_FOLDER_KEY, concatFolder.path);
+      renderApp();
+      await selectOperation(/動画を結合する/);
+      await userEvent.click(screen.getByRole("button", { name: "動画を追加（複数選べます）" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      await userEvent.click(await dialog.findByRole("option", { name: /part1\.mp4/ }));
+      await userEvent.click(dialog.getByRole("option", { name: /part2\.mp4/ }));
+      await userEvent.click(dialog.getByRole("button", { name: "一覧に追加" }));
+      expect(await screen.findByRole("region", { name: "コピーで速く結合" })).toBeInTheDocument();
+      await screen.findByRole("textbox", { name: "ffmpeg コマンド" });
+
+      // Act
+      await userEvent.click(screen.getByRole("button", { name: "実行する" }));
+
+      // Assert
+      const aside = screen.getByRole("complementary", { name: "実行パネル" });
+      expect(await within(aside).findByText("37%")).toBeInTheDocument();
+      expect(requests).toStrictEqual([
+        {
+          operation: "concat",
+          params: {
+            input_files: [concatMedia.part1.path, concatMedia.part2.path],
+            output_file: "/home/user/videos/結合/part1-merged.mp4",
+          },
+          overwrite: false,
+        },
+      ]);
+    });
+
+    it("ほかの操作で選んだ入力ファイルは、結合に切り替えると一覧の 1 本目に入る", async () => {
+      // Arrange
+      renderApp();
+      await selectOperation(/動画を切り出す/);
+      await chooseInputFile();
+
+      // Act
+      await selectOperation(/動画を結合する/);
+
+      // Assert
+      const list = screen.getByRole("region", { name: "結合するファイル" });
+      expect(
+        within(list)
+          .getAllByRole("listitem")
+          .map((item) => item.dataset["fileName"]),
+      ).toStrictEqual(["旅行_2026.mp4"]);
+    });
   });
 });

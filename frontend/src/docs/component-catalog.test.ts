@@ -39,17 +39,24 @@ describe("componentCatalog", () => {
     expect(names).toStrictEqual(expect.arrayContaining(expected));
   });
 
-  it("#108 の部品のうち、まだ画面で使っていないものは Storybook で作成済みになっている", () => {
+  it("#98 で concat の画面に組み込んだ部品は画面で使用中になり、#98 で使っていると分かる", () => {
     // Arrange
-    const names = ["ConcatFileList", "ConcatCompatibility"];
+    const names = [
+      "ConcatFileList",
+      "ConcatCompatibility",
+      "FileBrowserDialog",
+      "JobPanel",
+      "OperationFormLayout",
+      "CommandPreview",
+      "OutputExistsWarning",
+    ];
 
     // Act
-    const statuses = names.map(
-      (name) => componentCatalog.find((entry) => entry.name === name)?.status,
-    );
+    const entries = names.map((name) => componentCatalog.find((entry) => entry.name === name));
 
     // Assert
-    expect(statuses).toStrictEqual(names.map(() => "作成済み"));
+    expect(entries.map((entry) => entry?.status)).toStrictEqual(names.map(() => "画面で使用中"));
+    expect(entries.map((entry) => entry?.usedIn.includes(98))).toStrictEqual(names.map(() => true));
   });
 
   it("#90 で画面に組み込んだ部品は画面で使用中になっている", () => {
