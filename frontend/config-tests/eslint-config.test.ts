@@ -191,8 +191,8 @@ describe("React のルールと名前のルール", { timeout: TYPED_LINT_TIMEOU
     const ruleNames = eslintReactRuleNames();
 
     // Act
-    const config = (await eslint.calculateConfigForFile(REACT_FILE_PATH)) as Linter.Config;
-    const notOn = ruleNames.filter((name) => (severityOf(config.rules?.[name]) ?? 0) === 0);
+    const config = await eslint.calculateConfigForFile(REACT_FILE_PATH);
+    const notOn = ruleNames.filter((name) => (severityOf(config?.rules?.[name]) ?? 0) === 0);
 
     // Assert
     expect(ruleNames).toHaveLength(87);
@@ -204,9 +204,9 @@ describe("React のルールと名前のルール", { timeout: TYPED_LINT_TIMEOU
     const eslint = new ESLint({ cwd: FRONTEND_ROOT });
 
     // Act
-    const config = (await eslint.calculateConfigForFile(REACT_FILE_PATH)) as Linter.Config;
+    const config = await eslint.calculateConfigForFile(REACT_FILE_PATH);
     const notError = RULES_OUTSIDE_STRICT.filter(
-      (name) => severityOf(config.rules?.[`${ESLINT_REACT_PREFIX}${name}`]) !== 2,
+      (name) => severityOf(config?.rules?.[`${ESLINT_REACT_PREFIX}${name}`]) !== 2,
     );
 
     // Assert
