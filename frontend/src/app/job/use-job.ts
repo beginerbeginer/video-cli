@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useReducer, useState } from "react";
 
 import { apiClient } from "@/api/client";
-import type { JobPanelState } from "@/components/job/job-types";
+import type { JobPanelState, JobStatus } from "@/components/job/job-types";
 
 import { streamJobEvents } from "./job-events";
 import { initialJobModel, isTerminal, jobReducer, toPanelState } from "./job-state";
@@ -25,6 +25,7 @@ export interface UseJobOptions {
 }
 
 export interface UseJobResult {
+  status: JobStatus;
   state: JobPanelState;
   logs: readonly string[];
   operation: string | undefined;
@@ -225,6 +226,7 @@ export function useJob(
 
   const now = useNow(model.status === "running");
   return {
+    status: model.status,
     state: toPanelState(model, now),
     logs: model.logs,
     operation: model.operation,

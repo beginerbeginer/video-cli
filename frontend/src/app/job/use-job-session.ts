@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { apiClient } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -66,6 +66,14 @@ function outputFileOf(request: JobRequest): string {
   return typeof value === "string" ? value : "";
 }
 
+function isSameSummary(item: JobHistoryItem, summary: JobSummary): boolean {
+  return (
+    item.operation === summary.operation &&
+    item.outputFile === summary.outputFile &&
+    item.status === summary.status
+  );
+}
+
 function initialState(initialJobId: string | undefined): SessionState {
   if (initialJobId === undefined) {
     return { history: [], requests: new Map() };
@@ -115,6 +123,20 @@ export function useJobSession({ initialJobId }: UseJobSessionOptions = {}): JobS
   const [state, setState] = useState(() => initialState(initialJobId));
   const mutation = useMutation({ mutationFn: postJob });
 
+  // 実行パネルが effect の中から呼ぶので、同じ関数を返し続け、中身が変わらなければ state も変えない。
+  // そうしないと「report → 描き直し → 新しい report → effect → report」と回り続ける。
+  const report = useCallback((jobId: string, summary: JobSummary) => {
+    setState((current) => {
+      const index = current.history.findIndex((item) => item.id === jobId);
+      const item = current.history[index];
+      if (item === undefined || isSameSummary(item, summary)) {
+        return current;
+      }
+      const history = current.history.with(index, { ...item, ...summary });
+      return { ...current, history };
+    });
+  }, []);
+
   const start = async (request: JobRequest) => {
     const result = await mutation.mutateAsync(request);
     if (result.ok) {
@@ -133,14 +155,7 @@ export function useJobSession({ initialJobId }: UseJobSessionOptions = {}): JobS
         state.currentJobId === undefined ? undefined : state.requests.get(state.currentJobId);
       return request === undefined ? undefined : start(request);
     },
-    report: (jobId, summary) => {
-      setState((current) => ({
-        ...current,
-        history: current.history.map((item) =>
-          item.id === jobId ? { ...item, ...summary } : item,
-        ),
-      }));
-    },
+    report,
     dismiss: () => {
       setState(({ currentJobId: _current, ...rest }) => rest);
     },
