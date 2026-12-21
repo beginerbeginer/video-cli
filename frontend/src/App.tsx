@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { healthQuery, operationGroupsQuery, operationsQuery } from "@/api/queries";
-import { InputFileSection } from "@/app/files/InputFileSection";
-import { jobIdFromSearch } from "@/app/job/job-from-url";
+import { formDefinitionOf } from "@/app/forms/operation-forms";
+import { OperationForm } from "@/app/forms/OperationForm";
 import { JobArea } from "@/app/job/JobArea";
 import { useJobSession } from "@/app/job/use-job-session";
 import { useTheme } from "@/app/use-theme";
@@ -22,8 +22,11 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string>();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // ?job= は #96 でフォームから始められるようになるまでの仮の入り口（job-from-url.ts）。
-  const jobs = useJobSession({ initialJobId: jobIdFromSearch(location.search) });
+  const jobs = useJobSession();
+  // 操作を切り替えても、選んだ入力ファイルは次の操作のフォームでそのまま使う。
+  const [inputFile, setInputFile] = useState("");
+  // 「この出力で続ける」で、入力ファイルを差し替えたフォームを作り直すための番号。
+  const [formRevision, setFormRevision] = useState(0);
 
   const health = useQuery(healthQuery);
   const operations = useQuery(operationsQuery);
@@ -31,6 +34,7 @@ export default function App() {
 
   const isListFailed = operations.isError || groups.isError;
   const selected = operations.data?.find((operation) => operation.id === selectedId);
+  const definition = selected === undefined ? undefined : formDefinitionOf(selected.id);
 
   return (
     <AppShell
@@ -52,7 +56,15 @@ export default function App() {
       }
       aside={
         selected === undefined && jobs.currentJobId === undefined ? undefined : (
-          <JobArea session={jobs} operations={operations.data ?? []} selectedOperation={selected} />
+          <JobArea
+            session={jobs}
+            operations={operations.data ?? []}
+            selectedOperation={selected}
+            onContinueWith={(path) => {
+              setInputFile(path);
+              setFormRevision((revision) => revision + 1);
+            }}
+          />
         )
       }
       sidebar={
@@ -74,10 +86,22 @@ export default function App() {
         />
       }
     >
-      <div className="flex flex-col gap-4">
+      {selected === undefined || definition === undefined ? (
         <OperationPlaceholder operation={selected} />
-        {selected !== undefined && <InputFileSection />}
-      </div>
+      ) : (
+        <OperationForm
+          // 操作ごとに値を作り直す。key を変えないと、前の操作の値（trim の開始時間など）が残る。
+          key={`${selected.id}:${String(formRevision)}`}
+          operation={selected}
+          definition={definition}
+          onStart={jobs.start}
+          initialInputFile={inputFile}
+          onInputFileChange={setInputFile}
+          runDisabledReason={
+            health.data?.ffmpeg === false ? "ffmpeg が見つからないため実行できません" : undefined
+          }
+        />
+      )}
     </AppShell>
   );
 }
