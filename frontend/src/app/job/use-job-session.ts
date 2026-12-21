@@ -2,38 +2,21 @@ import { useMutation } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
 import { apiClient } from "@/api/client";
+import { parseFieldErrors } from "@/api/field-errors";
+import type { ApiFieldError } from "@/api/field-errors";
 import type { components } from "@/api/schema";
 import type { JobHistoryItem } from "@/components/job/JobHistory";
 
 export type JobRequest = components["schemas"]["JobRequest"];
 
-export interface JobFieldError {
-  // 項目に結び付かないエラー（上書きの確認や API の不調など）では無い。
-  field?: string;
-  message: string;
-}
+export type JobFieldError = ApiFieldError;
 
 export type StartJobResult = { ok: true; jobId: string } | { ok: false; errors: JobFieldError[] };
 
 const UNREACHABLE_MESSAGE = "API につながらず、ジョブを始められませんでした。";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function toFieldError(value: unknown): JobFieldError | undefined {
-  if (!isRecord(value) || typeof value["message"] !== "string") {
-    return undefined;
-  }
-  const { field, message } = value;
-  return typeof field === "string" ? { field, message } : { message };
-}
-
-// API は入力エラー（422）と上書きの確認（409）を {"errors": [{field, message}]} で返す（#85, #89）。
-// 生成した型は FastAPI の既定の 422（HTTPValidationError）のままなので、形は実行時に確かめる。
 function toFieldErrors(body: unknown, status: number): JobFieldError[] {
-  const errors = isRecord(body) && Array.isArray(body["errors"]) ? body["errors"] : [];
-  const parsed = errors.map((error) => toFieldError(error)).filter((error) => error !== undefined);
+  const parsed = parseFieldErrors(body);
   return parsed.length > 0
     ? parsed
     : [{ message: `ジョブを始められませんでした（HTTP ${String(status)}）。` }];
