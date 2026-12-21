@@ -4,3 +4,5 @@ package-lock.json
 storybook-static
 openapi.json
 src/api/schema.d.ts
+# npm run analyze が作るツリーマップ（追跡しない生成物）
+stats.html
