@@ -27,6 +27,8 @@ Why not フォームの下に並べるだけ: スマホ幅ではフォームが�
 export function JobPanelSheet({ open, onOpenChange, status, children }: JobPanelSheetProps) {
   return (
     <>
+      {/* 下に固定したボタンの分だけ場所を空け、ページの最後（フォームの「実行する」など）が隠れないようにする */}
+      {!open && <div aria-hidden="true" className="h-16" />}
       {!open && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-3 backdrop-blur">
           <Button
