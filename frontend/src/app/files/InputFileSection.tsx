@@ -1,38 +1,40 @@
-import { useState } from "react";
-
 import { MediaInfoPanel } from "@/components/files/MediaInfoPanel";
+import type { MediaInfoState } from "@/components/files/MediaInfoPanel";
+import { fieldId } from "@/components/form/field-id";
 
 import { FilePickerField } from "./FilePickerField";
-import { useDebouncedValue } from "./use-debounced-value";
-import { useMediaInfo } from "./use-media-info";
 
 import type { PathSource } from "./FilePickerField";
 
-// 打ち終わったとみなすまでの時間。1 文字ごとに問い合わせると、途中のパスで「存在しません」が出続ける。
-const TYPING_DELAY_MS = 400;
+export interface InputFileSectionProps {
+  value: string;
+  onChange: (value: string, source: PathSource) => void;
+  // useInputMediaInfo(value, source) の結果。設定の欄（trim の長さなど）も同じ情報を使うので、問い合わせは親が持つ。
+  mediaInfo: MediaInfoState | undefined;
+  // API の 422 で input_file に返ったエラー。
+  error?: string | undefined;
+}
 
-// 入力ファイルの欄と、そのファイルのメディア情報。各操作のフォーム（#96）ができるまで、メイン領域でファイル選択を試せるようにする。
-export function InputFileSection() {
-  const [path, setPath] = useState("");
-  const [source, setSource] = useState<PathSource>("typed");
-  const typedPath = useDebouncedValue(path, TYPING_DELAY_MS);
-  // ダイアログで選んだパスは打ち終わりを待たずに問い合わせる。
-  const mediaInfo = useMediaInfo((source === "browsed" ? path : typedPath).trim());
-
+// 各操作のフォームの「1 入力ファイル」に入れる、入力ファイルの欄とそのファイルのメディア情報。
+export function InputFileSection({ value, onChange, mediaInfo, error }: InputFileSectionProps) {
   return (
-    <section aria-label="入力ファイル" className="flex flex-col gap-3">
-      <FilePickerField
-        label="入力ファイル"
-        mode="open"
-        dialogTitle="入力ファイルを選ぶ"
-        placeholder="/home/user/videos/input.mp4"
-        value={path}
-        onChange={(value, changedBy) => {
-          setPath(value);
-          setSource(changedBy);
-        }}
-      />
+    <div className="flex flex-col gap-3">
+      {/*
+        エラーの一覧（OperationFormLayout）から field-input_file へ移れるように、欄をこの id で包む。
+        Why not 入力欄そのものにこの id を付ける: PathField は id を自分で作り、外から渡せない（#149 で PathField を書き直し中なので触らない）。
+      */}
+      <div id={fieldId("input_file")} tabIndex={-1} className="outline-none">
+        <FilePickerField
+          label="入力ファイル"
+          mode="open"
+          dialogTitle="入力ファイルを選ぶ"
+          placeholder="/home/user/videos/input.mp4"
+          value={value}
+          {...(error !== undefined && { error })}
+          onChange={onChange}
+        />
+      </div>
       {mediaInfo !== undefined && <MediaInfoPanel state={mediaInfo} />}
-    </section>
+    </div>
   );
 }

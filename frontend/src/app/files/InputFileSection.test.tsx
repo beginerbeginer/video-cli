@@ -2,17 +2,38 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
+import { useState } from "react";
 
 import { createQueryClient } from "@/api/query-client";
 import { apiErrorResponse, server } from "@/test/msw-server";
 
 import { InputFileSection } from "./InputFileSection";
 import { LAST_FOLDER_KEY } from "./last-folder";
+import { useInputMediaInfo } from "./use-media-info";
+
+import type { PathSource } from "./FilePickerField";
+
+// フォーム（#96）と同じく、値と変わり方（打ち込んだか選んだか）は親が持つ。
+function Harness() {
+  const [path, setPath] = useState("");
+  const [source, setSource] = useState<PathSource>("typed");
+  const mediaInfo = useInputMediaInfo(path, source);
+  return (
+    <InputFileSection
+      value={path}
+      mediaInfo={mediaInfo}
+      onChange={(value, changedBy) => {
+        setPath(value);
+        setSource(changedBy);
+      }}
+    />
+  );
+}
 
 function renderSection() {
   return render(
     <QueryClientProvider client={createQueryClient({ retry: false })}>
-      <InputFileSection />
+      <Harness />
     </QueryClientProvider>,
   );
 }
@@ -95,6 +116,25 @@ describe("InputFileSection", () => {
     // Assert
     const panel = within(await screen.findByRole("region", { name: "メディア情報" }));
     expect(await panel.findByText("2560×1440")).toBeInTheDocument();
+  });
+
+  it("API のエラーを入力欄の下に出す", () => {
+    // Arrange / Act
+    render(
+      <QueryClientProvider client={createQueryClient({ retry: false })}>
+        <InputFileSection
+          value="/home/user/videos/メモ.txt"
+          mediaInfo={undefined}
+          error="動画ファイルではありません: メモ.txt"
+          onChange={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    // Assert
+    expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveAccessibleDescription(
+      "動画ファイルではありません: メモ.txt",
+    );
   });
 
   it("打っている途中のパスでは、情報を問い合わせない", async () => {
