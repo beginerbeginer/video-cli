@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/beginerbeginer/video-cli/compare/v0.8.0...v0.9.0) (2026-12-21)
+
+
+### 新機能
+
+* **frontend:** ファイル選択のダイアログとメディア情報を API につなぐ ([#147](https://github.com/beginerbeginer/video-cli/issues/147)) ([b8adb0d](https://github.com/beginerbeginer/video-cli/commit/b8adb0d03b7c4441e0cb8d146b889a5c5743da9b))
+
 ## [0.8.0](https://github.com/beginerbeginer/video-cli/compare/v0.7.0...v0.8.0) (2026-12-21)
 
 
