@@ -64,6 +64,26 @@ describe("App", () => {
     );
   });
 
+  it("操作を選び、ダイアログでフォルダを移動して動画を選ぶと、入力欄にパスが入りメディア情報が出る", async () => {
+    // Arrange
+    renderApp();
+    const sidebar = await findSidebar();
+    await userEvent.click(within(sidebar).getByRole("button", { name: /動画を切り出す/ }));
+
+    // Act
+    await userEvent.click(screen.getByRole("button", { name: "参照…" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await userEvent.click(await dialog.findByRole("option", { name: /videos/ }));
+    await userEvent.dblClick(await dialog.findByRole("option", { name: /旅行_2026\.mp4/ }));
+
+    // Assert
+    expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveValue(
+      "/home/user/videos/旅行_2026.mp4",
+    );
+    const panel = within(await screen.findByRole("region", { name: "メディア情報" }));
+    expect(await panel.findByText("1920×1080")).toBeInTheDocument();
+  });
+
   it("別の操作を選び直すと、右側の表示もその操作に切り替わる", async () => {
     // Arrange
     renderApp();

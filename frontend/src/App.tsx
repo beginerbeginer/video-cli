@@ -8,6 +8,7 @@ import { HealthBanner } from "@/components/layout/HealthBanner";
 import { OperationPlaceholder } from "@/components/layout/OperationPlaceholder";
 import { OperationSidebar } from "@/components/layout/OperationSidebar";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { InputFileSection } from "@/features/files/InputFileSection";
 
 const FFMPEG_INSTALL_GUIDE_URL = "https://ffmpeg.org/download.html";
 
@@ -62,7 +63,10 @@ export default function App() {
         />
       }
     >
-      <OperationPlaceholder operation={selected} />
+      <div className="flex flex-col gap-4">
+        <OperationPlaceholder operation={selected} />
+        {selected !== undefined && <InputFileSection />}
+      </div>
     </AppShell>
   );
 }

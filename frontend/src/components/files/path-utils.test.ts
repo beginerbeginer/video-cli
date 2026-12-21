@@ -1,4 +1,4 @@
-import { joinPath, toBreadcrumbs } from "./path-utils";
+import { fileNameOf, joinPath, toBreadcrumbs } from "./path-utils";
 
 describe("toBreadcrumbs", () => {
   it("POSIX のパスを、ルートから順に各段のパスへ分ける", () => {
@@ -34,5 +34,20 @@ describe("joinPath", () => {
 
   it("Windows のフォルダは \\ でつなぐ", () => {
     expect(joinPath(String.raw`C:\Users\me`, "out.mp4")).toBe(String.raw`C:\Users\me\out.mp4`);
+  });
+});
+
+describe("fileNameOf", () => {
+  it("パスの最後の段（ファイル名）を返す", () => {
+    expect(fileNameOf("/home/user/videos/out.mp4")).toBe("out.mp4");
+  });
+
+  it("Windows のパスでもファイル名を返す", () => {
+    expect(fileNameOf(String.raw`C:\Users\me\out.mp4`)).toBe("out.mp4");
+  });
+
+  it("空のパスや区切り文字で終わるパスでは空文字を返す", () => {
+    expect(fileNameOf("")).toBe("");
+    expect(fileNameOf("/home/user/")).toBe("");
   });
 });
