@@ -1,9 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import type { ApiFieldError } from "@/api/field-errors";
-import { fsListQuery } from "@/api/queries";
 import type { components } from "@/api/schema";
 import { FilePickerField } from "@/app/files/FilePickerField";
 import type { PathSource } from "@/app/files/FilePickerField";
@@ -14,14 +12,14 @@ import { CommandPreview } from "@/components/form/CommandPreview";
 import { fieldId } from "@/components/form/field-id";
 import { OperationFormLayout } from "@/components/form/OperationFormLayout";
 import type { FormError } from "@/components/form/OperationFormLayout";
-import { OutputExistsWarning } from "@/components/form/OutputExistsWarning";
 
+import { copyToClipboard, unavailableReasonOf, waitingReason } from "./form-status";
 import { INPUT_FIELD, OUTPUT_FIELD } from "./form-types";
-import { directoryOf, suggestOutputPath } from "./output-name";
+import { suggestOutputPath } from "./output-name";
+import { OutputWarning } from "./OutputWarning";
 import { useCommandPreview } from "./use-command-preview";
 
 import type { FieldBinding, FormValues, OperationFormDefinition } from "./form-types";
-import type { PreviewState } from "./use-command-preview";
 
 export interface OperationFormProps {
   operation: components["schemas"]["OperationSummary"];
@@ -58,85 +56,6 @@ function initialValues(
     [INPUT_FIELD]: initialInputFile,
     [OUTPUT_FIELD]: suggestOutputPath(initialInputFile, defaultOutput),
   };
-}
-
-function waitingReason(
-  preview: PreviewState,
-  requiresOverwriteChoice: boolean,
-): string | undefined {
-  switch (preview.status) {
-    case "idle":
-    case "invalid": {
-      // 入力ファイルが無い・項目のエラーがあるときの理由は OperationFormLayout が出す。
-      return preview.status === "invalid" &&
-        preview.errors.every((error) => error.field === undefined)
-        ? "コマンドを作れないため実行できません"
-        : undefined;
-    }
-    case "loading": {
-      return "コマンドを確認しています…";
-    }
-    case "failed": {
-      return "コマンドを作れないため実行できません";
-    }
-    case "ready": {
-      return requiresOverwriteChoice ? "上書きするか、別の名前にしてください" : undefined;
-    }
-  }
-}
-
-function unavailableReasonOf(preview: PreviewState): string | undefined {
-  switch (preview.status) {
-    case "idle": {
-      return "入力ファイルを選ぶと、コマンドを表示します。";
-    }
-    case "invalid": {
-      return preview.errors.some((error) => error.field !== undefined)
-        ? "入力のエラーを直すと、コマンドを表示します。"
-        : preview.errors[0]?.message;
-    }
-    case "failed": {
-      return preview.message;
-    }
-    case "loading":
-    case "ready": {
-      return undefined;
-    }
-  }
-}
-
-async function copyToClipboard(text: string) {
-  await navigator.clipboard.writeText(text);
-}
-
-function OutputWarning({
-  path,
-  isOverwriteChosen,
-  onOverwrite,
-  onRename,
-  onUndo,
-}: {
-  path: string;
-  isOverwriteChosen: boolean;
-  onOverwrite: () => void;
-  onRename: (path: string) => void;
-  onUndo: () => void;
-}) {
-  // preview はファイルがあるかだけを返すので、サイズと更新日時はフォルダの一覧から引く。
-  // Why not preview の応答に足す: 一覧の API がすでに同じ情報を返しており、API を変えずに済む。
-  const folder = useQuery({ ...fsListQuery(directoryOf(path)), retry: false });
-  const entry = folder.data?.entries.find((item) => item.path === path);
-  return (
-    <OutputExistsWarning
-      path={path}
-      sizeBytes={entry?.size ?? undefined}
-      modifiedAt={entry === undefined ? undefined : new Date(entry.modified)}
-      decision={isOverwriteChosen ? "overwrite" : "pending"}
-      onOverwrite={onOverwrite}
-      onRename={onRename}
-      onUndo={onUndo}
-    />
-  );
 }
 
 interface SubmitFailure {
