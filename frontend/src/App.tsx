@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { healthQuery, operationGroupsQuery, operationsQuery } from "@/api/queries";
+import { InputFileSection } from "@/app/files/InputFileSection";
 import { jobIdFromSearch } from "@/app/job/job-from-url";
 import { JobArea } from "@/app/job/JobArea";
 import { useJobSession } from "@/app/job/use-job-session";
@@ -73,7 +74,10 @@ export default function App() {
         />
       }
     >
-      <OperationPlaceholder operation={selected} />
+      <div className="flex flex-col gap-4">
+        <OperationPlaceholder operation={selected} />
+        {selected !== undefined && <InputFileSection />}
+      </div>
     </AppShell>
   );
 }

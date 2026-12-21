@@ -73,6 +73,19 @@ describe("componentCatalog", () => {
     expect(statuses).toStrictEqual(names.map(() => "画面で使用中"));
   });
 
+  it("#94 で画面に組み込んだファイル選択の部品は画面で使用中になっている", () => {
+    // Arrange
+    const names = ["PathField", "FileBrowserDialog", "MediaInfoPanel"];
+
+    // Act
+    const statuses = names.map(
+      (name) => componentCatalog.find((entry) => entry.name === name)?.status,
+    );
+
+    // Assert
+    expect(statuses).toStrictEqual(names.map(() => "画面で使用中"));
+  });
+
   it("#95 で画面に組み込んだ部品は画面で使用中になっている", () => {
     // Arrange
     const names = ["JobPanel", "LogViewer", "JobHistory", "JobPanelSheet"];

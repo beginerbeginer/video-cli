@@ -44,7 +44,8 @@ export interface FileBrowserDialogProps {
   title: string;
   // 今のフォルダ。一覧を読み込み中やエラーのときもパンくずを出せるよう、一覧とは別に受け取る。
   path: string;
-  parent: string | null;
+  // 一つ上のフォルダ。参照できる範囲の一番上では null。一覧を読み込み中でまだ分からないときは省略する。
+  parent?: string | null | undefined;
   homePath: string;
   listing: FolderListing;
   onNavigate: (path: string) => void;
@@ -408,9 +409,9 @@ function FileBrowserContent({
           size="icon"
           aria-label="一つ上のフォルダへ"
           title="一つ上のフォルダへ"
-          disabled={parent === null}
+          disabled={typeof parent !== "string"}
           onClick={() => {
-            if (parent !== null) {
+            if (typeof parent === "string") {
               onNavigate(parent);
             }
           }}

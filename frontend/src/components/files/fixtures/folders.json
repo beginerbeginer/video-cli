@@ -1,4 +1,18 @@
 {
+  "home": {
+    "path": "/home/user",
+    "parent": "/home",
+    "entries": [
+      {
+        "name": "videos",
+        "path": "/home/user/videos",
+        "kind": "dir",
+        "size": null,
+        "modified": "2026-12-18T09:12:00+09:00",
+        "is_video": false
+      }
+    ]
+  },
   "videos": {
     "path": "/home/user/videos",
     "parent": "/home/user",
