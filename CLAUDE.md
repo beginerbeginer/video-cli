@@ -143,7 +143,7 @@ How（どう変えたか）はコードを見ればわかるので書かない�
 | `feat!` / `fix!`、または本文に `BREAKING CHANGE:` | 互換性を壊す変更 | メジャーを上げる（0.x の間はマイナー） |
 | `refactor` / `test` / `docs` / `ci` / `build` / `chore` / `style` / `revert` | 利用者から見た動きが変わらない変更 | 上げない（リリースに載らない） |
 
-- `feat` ラベルの issue は `feat` のコミットになる。`infra` ラベルの issue は主に `refactor` / `ci` / `chore` / `docs` などになる
+- `feat` ラベルの issue は `feat` のコミットになる。`fix` ラベルの issue は `fix` のコミットになる。`infra` ラベルの issue は主に `refactor` / `ci` / `chore` / `docs` などになる
 - 1 つのコミットに種類の違う変更を混ぜない。混ざるならコミットを分ける
 - 形が違うコミットは CI（`conventional-commits` の `commits`）が警告を出す。失敗にはしないが、リリースに載らなくなるので直す
 
@@ -209,6 +209,7 @@ PR は **Squash and merge** だけでマージする（issue #127）。1 つの 
 | `feat` | 新しい機能を追加する |
 | `infra` | 内部の改善・リファクタリング・開発環境の整備。利用者から見た機能は変わらない |
 | `まとめ` | 複数の issue を束ねる親 issue や、ロードマップ |
+| `fix` | 不具合を直す（セキュリティの修正を含む） |
 
 **取り組み**: 該当するときだけ付ける
 
