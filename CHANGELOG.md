@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/beginerbeginer/video-cli/compare/v0.9.0...v0.10.0) (2026-12-21)
+
+
+### 新機能
+
+* **frontend:** フォームの共通の枠と、数値系 6 操作（trim・resize・volume・speed・fps・compress）のフォームを作る ([#157](https://github.com/beginerbeginer/video-cli/issues/157)) ([ef5cc32](https://github.com/beginerbeginer/video-cli/commit/ef5cc3234d9df8ea6c27c3b47c385e8a0c8195ce))
+
 ## [0.9.0](https://github.com/beginerbeginer/video-cli/compare/v0.8.0...v0.9.0) (2026-12-21)
 
 
