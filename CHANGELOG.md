@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.0](https://github.com/beginerbeginer/video-cli/compare/v0.11.0...v1.0.0) (2026-12-22)
+
+
+### 不具合の修正
+
+* **ffmpeg:** 再エンコードの結合を concat フィルターで行い、映像と音声の長さをそろえる ([#166](https://github.com/beginerbeginer/video-cli/issues/166)) ([677fc57](https://github.com/beginerbeginer/video-cli/commit/677fc57468337882fb4896fb1fef9f145ee0ecc0))
+* **frontend:** 前のジョブの履歴が「待機中」「実行中」のまま残らないようにする ([#168](https://github.com/beginerbeginer/video-cli/issues/168)) ([186031b](https://github.com/beginerbeginer/video-cli/commit/186031b305caa26b725584e794bcba36ea391504))
+
+
+### その他
+
+* 旧 Flask の GUI を消し、ドキュメントの更新と E2E のスモークテストで GUI 刷新を仕上げる ([#167](https://github.com/beginerbeginer/video-cli/issues/167)) ([484de7d](https://github.com/beginerbeginer/video-cli/commit/484de7dc46f23ec70e4ac19243652278b3241e34))
+
 ## [0.11.0](https://github.com/beginerbeginer/video-cli/compare/v0.10.0...v0.11.0) (2026-12-22)
 
 
