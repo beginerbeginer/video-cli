@@ -1,9 +1,11 @@
 from contextlib import contextmanager
+from fractions import Fraction
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Generator
 
 from domain.audio_formats import AUDIO_CODEC_BY_EXTENSION
+from domain.media_info import MediaInfo, VideoStreamInfo
 from domain.trim_range import TrimRange
 from shared.errors import ValidationError
 
@@ -321,19 +323,85 @@ def build_concat_copy_command(concat_list_file: str, output_file: str) -> list[s
     ]
 
 
-def build_concat_reencode_command(concat_list_file: str, output_file: str) -> list[str]:
-    return [
-        "ffmpeg",
-        "-y",
-        "-f",
-        "concat",
-        "-safe",
-        "0",
-        "-i",
-        concat_list_file,
-        "-c:v",
-        "libx264",
-        "-c:a",
-        "aac",
-        output_file,
+# 再エンコードで結合するときの音声。1 本目に合わせず固定にする。
+# Why not 1 本目に合わせる: MediaInfo はサンプリング周波数とチャンネル数を持たない。
+# 合わせるために ffprobe の読み取りを広げるより、どの入力でも崩れない 48 kHz・ステレオにそろえる。
+CONCAT_AUDIO_SAMPLE_RATE = 48000
+CONCAT_AUDIO_FORMAT = "aformat=sample_fmts=fltp:channel_layouts=stereo"
+
+
+def _fps_expression(fps: float | None) -> str | None:
+    if not fps:
+        return None
+    # Why not 浮動小数のまま渡す: 29.97 などは 29.97002997 のような値で届き、少しずつずれていく。分数に戻す。
+    return str(Fraction(fps).limit_denominator(1001))
+
+
+def _filler_duration(media: MediaInfo) -> float:
+    if media.duration_seconds is None:
+        raise ValidationError(f"長さが分からないため、足りない映像や音声を補えません: {media.path}")
+    return media.duration_seconds
+
+
+def _concat_video_chain(index: int, media: MediaInfo, target: VideoStreamInfo) -> str:
+    fps = _fps_expression(target.fps)
+    if media.video is None:
+        rate = "" if fps is None else f":r={fps}"
+        size = f"{target.width}x{target.height}"
+        return f"color=c=black:s={size}{rate}:d={_filler_duration(media)},setsar=1,format=yuv420p[v{index}]"
+    size = f"{target.width}:{target.height}"
+    # Why not scale=W:H だけにする: 縦横比の違う入力が引き伸ばされる。縮めて収め、余りは黒い帯で埋める。
+    filters = [] if fps is None else [f"fps={fps}"]
+    filters += [
+        f"scale={size}:force_original_aspect_ratio=decrease:force_divisible_by=2",
+        f"pad={size}:(ow-iw)/2:(oh-ih)/2:color=black",
+        "setsar=1",
+        "format=yuv420p",
+        "setpts=PTS-STARTPTS",
     ]
+    return f"[{index}:v]" + ",".join(filters) + f"[v{index}]"
+
+
+def _concat_audio_chain(index: int, media: MediaInfo) -> str:
+    if media.audio is None:
+        silence = f"anullsrc=r={CONCAT_AUDIO_SAMPLE_RATE}:cl=stereo:d={_filler_duration(media)}"
+        return f"{silence},{CONCAT_AUDIO_FORMAT}[a{index}]"
+    return f"[{index}:a]aresample={CONCAT_AUDIO_SAMPLE_RATE},{CONCAT_AUDIO_FORMAT},asetpts=PTS-STARTPTS[a{index}]"
+
+
+def _concat_filter_graph(media_infos: list[MediaInfo], has_video: bool, has_audio: bool) -> str:
+    first_video = media_infos[0].video
+    chains: list[str] = []
+    labels = ""
+    for index, media in enumerate(media_infos):
+        if first_video is not None:
+            chains.append(_concat_video_chain(index, media, first_video))
+            labels += f"[v{index}]"
+        if has_audio:
+            chains.append(_concat_audio_chain(index, media))
+            labels += f"[a{index}]"
+    outputs = ("[v]" if has_video else "") + ("[a]" if has_audio else "")
+    chains.append(f"{labels}concat=n={len(media_infos)}:v={int(has_video)}:a={int(has_audio)}{outputs}")
+    return ";".join(chains)
+
+
+def build_concat_reencode_command(media_infos: list[MediaInfo], output_file: str) -> list[str]:
+    """入力ごとに 1 本目の解像度・fps（音声は 48 kHz・ステレオ）にそろえてから、concat フィルターでつなぐ。
+
+    映像と音声を出すかどうかも 1 本目に合わせる。1 本目にあって途中の入力に無いものは、
+    その入力の長さの黒い映像・無音で補う。
+
+    Why not concat デマルチプレクサ（-f concat）: すべての入力の fps・解像度・タイムベースが
+    同じことを前提にしていて、違う入力ではタイムスタンプが崩れ、映像と音声の長さがずれる（issue #163）。
+    """
+    has_video = media_infos[0].video is not None
+    has_audio = media_infos[0].audio is not None
+    command = ["ffmpeg", "-y"]
+    for media in media_infos:
+        command += ["-i", media.path]
+    command += ["-filter_complex", _concat_filter_graph(media_infos, has_video, has_audio)]
+    command += ["-map", "[v]"] if has_video else []
+    command += ["-map", "[a]"] if has_audio else []
+    command += ["-c:v", "libx264"] if has_video else []
+    command += ["-c:a", "aac"] if has_audio else []
+    return command + [output_file]

@@ -155,12 +155,23 @@ class TestBuildConcatReencodeTarget(unittest.TestCase):
 
     def test_コーデックは再エンコードのコマンドが指定するエンコーダーと対応する(self):
         # 画面に出す値と実際に書き出す値が食い違わないよう、コマンドの側と突き合わせる。
-        command = build_concat_reencode_command("list.txt", "out.mp4")
-        target = build_concat_reencode_target([_media(), _media()])
+        medias = [_media(), _media()]
+        command = build_concat_reencode_command(medias, "out.mp4")
+        target = build_concat_reencode_target(medias)
         encoder_to_codec = {"libx264": "h264", "aac": "aac"}
 
         self.assertEqual(encoder_to_codec[command[command.index("-c:v") + 1]], target.video_codec)
         self.assertEqual(encoder_to_codec[command[command.index("-c:a") + 1]], target.audio_codec)
+
+    def test_解像度とfpsは再エンコードのコマンドがそろえる先と一致する(self):
+        # 「そろえる先」に出した値で、実際に scale・fps フィルターがそろえることを突き合わせる。
+        medias = [_media(width=1280, height=720, fps=25.0), _media()]
+        command = build_concat_reencode_command(medias, "out.mp4")
+        target = build_concat_reencode_target(medias)
+        graph = command[command.index("-filter_complex") + 1]
+
+        self.assertIn(f"scale={target.resolution.replace('x', ':')}:", graph)
+        self.assertIn(f"fps={target.fps},", graph)
 
     def test_1本目に映像や音声が無ければその項目はNoneになる(self):
         # Arrange

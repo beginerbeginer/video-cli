@@ -17,6 +17,8 @@ from usecases.concat_flow import (
 )
 from usecases.flow_result import FlowResult
 
+MEDIA_INFOS = [make_media_info("a.mp4"), make_media_info("b.mp4")]
+
 
 class TestExecuteConcat(unittest.TestCase):
     @patch("usecases.shared_flow.run_ffmpeg")
@@ -45,11 +47,11 @@ class TestExecuteConcat(unittest.TestCase):
         mock_result.executed = True
         mock_run_ffmpeg.return_value = mock_result
 
-        execute_concat(form, compatible=True)
+        execute_concat(form, MEDIA_INFOS, compatible=True)
 
         mock_create_concat_list_file.assert_called_once_with(["a.mp4", "b.mp4"])
         mock_choose_concat_strategy.assert_called_once_with(True)
-        strategy.build.assert_called_once_with("/tmp/list.txt", "out.mp4")
+        strategy.build.assert_called_once_with(MEDIA_INFOS, "/tmp/list.txt", "out.mp4")
         mock_run_ffmpeg.assert_called_once_with(["ffmpeg", "..."], dry_run=False, progress_callback=ANY)
 
     @patch("usecases.shared_flow.run_ffmpeg")
@@ -78,11 +80,11 @@ class TestExecuteConcat(unittest.TestCase):
         mock_result.executed = False
         mock_run_ffmpeg.return_value = mock_result
 
-        execute_concat(form, compatible=True, dry_run=True)
+        execute_concat(form, MEDIA_INFOS, compatible=True, dry_run=True)
 
         mock_create_concat_list_file.assert_called_once_with(["a.mp4", "b.mp4"])
         mock_choose_concat_strategy.assert_called_once_with(True)
-        strategy.build.assert_called_once_with("/tmp/list.txt", "out.mp4")
+        strategy.build.assert_called_once_with(MEDIA_INFOS, "/tmp/list.txt", "out.mp4")
         mock_run_ffmpeg.assert_called_once_with(["ffmpeg", "..."], dry_run=True, progress_callback=ANY)
 
     @patch("usecases.shared_flow.run_ffmpeg")
@@ -112,7 +114,7 @@ class TestExecuteConcat(unittest.TestCase):
         mock_run_ffmpeg.side_effect = FfmpegExecutionError("failed")
 
         with self.assertRaises(FfmpegExecutionError):
-            execute_concat(form, compatible=False)
+            execute_concat(form, MEDIA_INFOS, compatible=False)
 
         mock_create_concat_list_file.return_value.__exit__.assert_called_once()
 
@@ -146,7 +148,7 @@ class TestRunConcatIteration(unittest.TestCase):
 
         self.assertEqual(result.kind, "done")
         self.assertEqual(result.form, updated_form)
-        mock_execute_concat.assert_called_once_with(updated_form, True, dry_run=False)
+        mock_execute_concat.assert_called_once_with(updated_form, media_infos, True, dry_run=False)
 
     @patch("usecases.concat_flow.collect_concat_input")
     @patch("usecases.concat_flow.build_concat_summary")
@@ -176,7 +178,7 @@ class TestRunConcatIteration(unittest.TestCase):
 
         self.assertEqual(result.kind, "done")
         self.assertEqual(result.form, updated_form)
-        mock_execute_concat.assert_called_once_with(updated_form, True, dry_run=True)
+        mock_execute_concat.assert_called_once_with(updated_form, media_infos, True, dry_run=True)
 
     @patch("usecases.concat_flow.collect_concat_input")
     @patch("usecases.concat_flow.build_concat_summary")
@@ -420,7 +422,7 @@ class TestBuildConcatCommandFromForm(unittest.TestCase):
         form = ConcatForm(input_files=["a.mp4", "b.mp4"], output_file="out.mp4")
 
         # Act
-        command = build_concat_command_from_form(form, True, "/tmp/list.txt")
+        command = build_concat_command_from_form(form, MEDIA_INFOS, True, "/tmp/list.txt")
 
         # Assert
         self.assertEqual(command, build_concat_copy_command("/tmp/list.txt", "out.mp4"))
@@ -430,10 +432,10 @@ class TestBuildConcatCommandFromForm(unittest.TestCase):
         form = ConcatForm(input_files=["a.mp4", "b.mp4"], output_file="out.mp4")
 
         # Act
-        command = build_concat_command_from_form(form, False, "/tmp/list.txt")
+        command = build_concat_command_from_form(form, MEDIA_INFOS, False, "/tmp/list.txt")
 
         # Assert
-        self.assertEqual(command, build_concat_reencode_command("/tmp/list.txt", "out.mp4"))
+        self.assertEqual(command, build_concat_reencode_command(MEDIA_INFOS, "out.mp4"))
 
 
 if __name__ == "__main__":

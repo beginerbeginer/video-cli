@@ -1,10 +1,14 @@
 import unittest
 
+from ffmpeg.commands import build_concat_copy_command, build_concat_reencode_command
 from ffmpeg.concat_strategy import (
     CopyConcatStrategy,
     ReencodeConcatStrategy,
     choose_concat_strategy,
 )
+from tests.form_test_support import make_media_info
+
+MEDIA_INFOS = [make_media_info("a.mp4"), make_media_info("b.mp4")]
 
 
 class TestConcatStrategy(unittest.TestCase):
@@ -17,48 +21,15 @@ class TestConcatStrategy(unittest.TestCase):
         self.assertIsInstance(strategy, ReencodeConcatStrategy)
 
     def test_copy_strategy_builds_copy_command(self):
-        strategy = CopyConcatStrategy()
-        command = strategy.build("list.txt", "out.mp4")
+        command = CopyConcatStrategy().build(MEDIA_INFOS, "list.txt", "out.mp4")
 
-        self.assertEqual(
-            command,
-            [
-                "ffmpeg",
-                "-y",
-                "-f",
-                "concat",
-                "-safe",
-                "0",
-                "-i",
-                "list.txt",
-                "-c",
-                "copy",
-                "out.mp4",
-            ],
-        )
+        self.assertEqual(command, build_concat_copy_command("list.txt", "out.mp4"))
 
     def test_reencode_strategy_builds_reencode_command(self):
-        strategy = ReencodeConcatStrategy()
-        command = strategy.build("list.txt", "out.mp4")
+        # リストファイルは使わない。concat フィルターは入力を -i で 1 本ずつ受け取るため。
+        command = ReencodeConcatStrategy().build(MEDIA_INFOS, "list.txt", "out.mp4")
 
-        self.assertEqual(
-            command,
-            [
-                "ffmpeg",
-                "-y",
-                "-f",
-                "concat",
-                "-safe",
-                "0",
-                "-i",
-                "list.txt",
-                "-c:v",
-                "libx264",
-                "-c:a",
-                "aac",
-                "out.mp4",
-            ],
-        )
+        self.assertEqual(command, build_concat_reencode_command(MEDIA_INFOS, "out.mp4"))
 
 
 if __name__ == "__main__":
