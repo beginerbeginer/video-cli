@@ -1,10 +1,11 @@
 from pathlib import Path
 
+from domain.audio_formats import AUDIO_CODEC_BY_EXTENSION
 from shared.errors import ValidationError
 
 SUPPORTED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".avi", ".webm"}
 SUPPORTED_H264_OUTPUT_EXTENSIONS = {".mp4", ".mov", ".mkv"}
-SUPPORTED_AUDIO_EXTENSIONS = {".mp3", ".aac", ".wav", ".m4a"}
+SUPPORTED_AUDIO_EXTENSIONS = set(AUDIO_CODEC_BY_EXTENSION)
 SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 SUPPORTED_GIF_EXTENSIONS = {".gif"}
 
