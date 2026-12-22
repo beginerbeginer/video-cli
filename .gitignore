@@ -68,3 +68,6 @@ frontend/storybook-static/
 frontend/debug-storybook.log
 # npm run analyze のツリーマップ。ビルドのたびに変わるので追跡しない
 frontend/stats.html
+# npm run e2e（Playwright）の結果と、失敗したときの記録
+frontend/test-results/
+frontend/playwright-report/

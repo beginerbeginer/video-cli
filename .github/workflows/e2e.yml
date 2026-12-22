@@ -1,0 +1,47 @@
+name: e2e
+
+# 画面・API・ffmpeg の間のつなぎ目は、どこを変えても壊れうるので、パスで絞らずに毎回動かす。
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# 既定値に任せると、リポジトリ設定しだいで書き込みもできるトークンが渡る。
+# npm ci と uv sync で外部のインストール処理が動くので、チェックアウトに要る読み取りだけに絞る。
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # test.yml と同じ版にそろえる（v8 から浮動タグが出ないので SHA で固定する）
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: uv sync
+      - run: npm ci
+        working-directory: frontend
+      # API サーバーが frontend/dist を配信する、普段使いと同じ形で確かめる
+      - run: npm run build
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run e2e
+        working-directory: frontend
+      # 失敗したときだけ、画面の記録（trace）を残して原因を追えるようにする
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
