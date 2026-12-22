@@ -20,6 +20,7 @@ from ffmpeg.commands import (
     build_volume_command,
     create_concat_list_file,
 )
+from shared.errors import ValidationError
 
 
 class TestBuildTrimCommand(unittest.TestCase):
@@ -243,30 +244,45 @@ class TestBuildThumbnailCommand(unittest.TestCase):
 
 
 class TestBuildAudioExtractCommand(unittest.TestCase):
-    def test_basic(self):
+    def _audio_codec(self, command):
+        return command[command.index("-c:a") + 1]
+
+    def test_mp3に出すとlibmp3lameで変換するコマンドになる(self):
         command = build_audio_extract_command("in.mp4", "out.mp3")
         self.assertEqual(
             command,
-            [
-                "ffmpeg",
-                "-y",
-                "-i",
-                "in.mp4",
-                "-vn",
-                "-c:a",
-                "copy",
-                "out.mp3",
-            ],
+            ["ffmpeg", "-y", "-i", "in.mp4", "-vn", "-c:a", "libmp3lame", "out.mp3"],
         )
 
-    def test_no_video_stream(self):
+    def test_wavに出すとpcm_s16leで変換する(self):
+        command = build_audio_extract_command("in.mp4", "out.wav")
+        self.assertEqual(self._audio_codec(command), "pcm_s16le")
+
+    def test_aacに出すとaacで変換する(self):
+        command = build_audio_extract_command("in.mp4", "out.aac")
+        self.assertEqual(self._audio_codec(command), "aac")
+
+    def test_m4aに出すとaacで変換する(self):
+        command = build_audio_extract_command("in.mp4", "out.m4a")
+        self.assertEqual(self._audio_codec(command), "aac")
+
+    def test_拡張子が大文字でも同じ形式で変換する(self):
+        command = build_audio_extract_command("in.mp4", "OUT.MP3")
+        self.assertEqual(self._audio_codec(command), "libmp3lame")
+
+    def test_どの形式でも音声をそのままコピーしない(self):
+        for output_file in ("out.mp3", "out.wav", "out.aac", "out.m4a"):
+            with self.subTest(output_file=output_file):
+                command = build_audio_extract_command("in.webm", output_file)
+                self.assertNotIn("copy", command)
+
+    def test_対応していない拡張子ならValidationErrorになる(self):
+        with self.assertRaises(ValidationError):
+            build_audio_extract_command("in.mp4", "out.ogg")
+
+    def test_映像を含めない(self):
         command = build_audio_extract_command("in.mp4", "out.aac")
         self.assertIn("-vn", command)
-
-    def test_audio_copied_not_reencoded(self):
-        command = build_audio_extract_command("in.mp4", "out.mp3")
-        copy_idx = command.index("copy")
-        self.assertEqual(command[copy_idx - 1], "-c:a")
 
 
 class TestBuildConvertCommand(unittest.TestCase):

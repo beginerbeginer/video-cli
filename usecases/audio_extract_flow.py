@@ -68,6 +68,7 @@ def build_audio_extract_summary(form: AudioExtractForm, media_info) -> str:
             f"- 入力: {form.input_file}",
             f"- 音声コーデック: {audio_codec}",
             f"- 出力: {form.output_file}",
+            "- 注意: 出力の形式に合わせて音声を変換します（動画が長いと時間がかかります。音質が少し変わります）",
         ]
     )
 

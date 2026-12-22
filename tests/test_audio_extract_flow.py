@@ -8,6 +8,7 @@ from tests.form_test_support import FormWorkspace, asked_prompts, make_media_inf
 from usecases.audio_extract_flow import (
     AudioExtractForm,
     build_audio_extract_command_from_form,
+    build_audio_extract_summary,
     collect_audio_extract_input,
     execute_audio_extract,
     handle_audio_extract_review,
@@ -249,6 +250,16 @@ class TestBuildAudioExtractCommandFromForm(unittest.TestCase):
 
         # Assert
         self.assertEqual(command, build_audio_extract_command(input_file="in.mp4", output_file="out.mp3"))
+
+
+class TestBuildAudioExtractSummary(unittest.TestCase):
+    def test_確認画面に出力の形式に合わせて音声を変換することと時間がかかることが出る(self):
+        form = AudioExtractForm(input_file="in.mp4", output_file="out.mp3")
+
+        summary = build_audio_extract_summary(form, make_media_info())
+
+        self.assertIn("出力の形式に合わせて音声を変換します", summary)
+        self.assertIn("時間がかかります", summary)
 
 
 if __name__ == "__main__":
