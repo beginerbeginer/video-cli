@@ -18,8 +18,13 @@ jobs:
       - uses: actions/checkout@v7
       # v8 から @v10 のようなメジャー版の浮動タグが出なくなり、公式 README も SHA での固定を勧めているので SHA で指定する
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      # 実際の ffmpeg で結合の出力の長さを確かめるテスト（tests/test_concat_reencode_ffmpeg.py）のため。
+      # Why not ffmpeg を入れる action を使う: 外部の action に頼らず、Ubuntu の公式のパッケージで足りる。
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: uv sync
       - run: uv run ruff check .
       # Why not `ruff format .`: CI で書き換えても main には反映されないので、確かめるだけにする
       - run: uv run ruff format --check .
       - run: uv run pytest
+        env:
+          VIDEO_CLI_REQUIRE_FFMPEG: "1"
