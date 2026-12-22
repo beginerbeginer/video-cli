@@ -12,19 +12,53 @@ npm install        # Git フック（lefthook）もここで入る
 npm run dev        # 開発サーバー
 ```
 
-| コマンド                  | 内容                                                  |
-| ------------------------- | ----------------------------------------------------- |
-| `npm run dev`             | 開発サーバー（`/api` は 127.0.0.1:8000 に転送）       |
-| `npm run build`           | 型チェックしてから本番ビルド（`dist/`）               |
-| `npm run lint`            | ESLint（警告も 0 件でないと失敗: `--max-warnings 0`） |
-| `npm run lint:fix`        | ESLint の自動修正                                     |
-| `npm run typecheck`       | TypeScript の型チェック（`tsc -b`）                   |
-| `npm run format`          | Prettier で整形                                       |
-| `npm run format:check`    | 整形されているかの確認                                |
-| `npm test`                | Vitest + Testing Library                              |
-| `npm run storybook`       | Storybook（http://localhost:6006）                    |
-| `npm run build-storybook` | Storybook の静的ビルド（`storybook-static/`）         |
-| `npm run gen:api`         | API の OpenAPI と型を作り直す（下の「API の型」）     |
+| コマンド                  | 内容                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm run dev`             | 開発サーバー（`/api` は 127.0.0.1:8000 に転送）                                                   |
+| `npm run build`           | 型チェックしてから本番ビルド（`dist/`）                                                           |
+| `npm run lint`            | ESLint（警告も 0 件でないと失敗: `--max-warnings 0`）                                             |
+| `npm run lint:fix`        | ESLint の自動修正                                                                                 |
+| `npm run typecheck`       | TypeScript の型チェック（`tsc -b`）                                                               |
+| `npm run format`          | Prettier で整形                                                                                   |
+| `npm run format:check`    | 整形されているかの確認                                                                            |
+| `npm test`                | Vitest + Testing Library                                                                          |
+| `npm run storybook`       | Storybook（http://localhost:6006）                                                                |
+| `npm run build-storybook` | Storybook の静的ビルド（`storybook-static/`）                                                     |
+| `npm run gen:api`         | API の OpenAPI と型を作り直す（下の「API の型」）                                                 |
+| `npm run analyze`         | ビルドして、中身の大きさのツリーマップ（`stats.html`）を作る（下の「ビルドの中身の大きさ」）      |
+| `npm run e2e`             | E2E のスモークテスト（Playwright）。先に `npm run build` しておく（下の「E2E のスモークテスト」） |
+
+## ビルドの中身の大きさ（`npm run analyze`）
+
+どのパッケージやファイルがビルドを大きくしているかを、ツリーマップで確かめる。
+
+```bash
+cd frontend
+npm run analyze
+```
+
+- `vite build --mode analyze` でビルドし、`frontend/stats.html` を作る。ブラウザで開くと、四角の大きさが中身の大きさになる
+- 大きさは、そのまま・gzip・brotli の 3 つで見られる（ツリーマップの上で切り替える）
+- ブラウザは自動では開かない（CI やクラウドの環境にはブラウザが無いため）
+- `stats.html` はビルドのたびに変わるので、コミットしない（`.gitignore` に入れている）
+- いつもの `npm run build` では作らない（遅くなり、配信に要らないファイルもできるため）
+- `dist/` も作り直すので、`uv run video-gui` で配信する画面も、このビルドのものになる
+
+## E2E のスモークテスト（`npm run e2e`）
+
+ビルドした画面・API サーバー・ffmpeg を通しで動かす（`e2e/smoke.e2e.ts`）。確かめることの一覧は、リポジトリ直下の README の「E2E のスモークテスト」にある。
+
+```bash
+cd frontend
+npx playwright install chromium   # 初回だけ
+npm run build
+npm run e2e
+```
+
+- 設定は `playwright.config.ts`。API サーバー（`uv run video-gui --no-browser --port 8765`）は Playwright が起動し、終わったら止める。すでに 8765 番で動いていれば、手元ではそれを使う
+- ファイル名は `*.e2e.ts` にする。`*.test.ts` や `*.spec.ts` にすると、`npm test`（Vitest）が拾ってしまう
+- 失敗すると、`test-results/` に画面の記録（trace）が残る。`npx playwright show-trace <trace.zip>` で開ける
+- `e2e/` も、ほかのコードと同じ ESLint・TypeScript の設定で確かめる（`tsconfig.node.json`）
 
 ## API の型と呼び出し
 
@@ -120,6 +154,7 @@ API（`api/`）を変えたら、必ず `npm run gen:api` を実行して、両�
 | Claude Code が編集した直後 | `.claude/settings.json` の PostToolUse フック                   | Prettier と `eslint --fix` をかけ、直しきれない違反を Claude に返す            |
 | コミットするとき           | `lefthook.yml`（リポジトリ直下）                                | ステージしたファイルに `eslint --fix` と Prettier。TS を変えたときは型チェック |
 | push / PR                  | `.github/workflows/frontend.yml`                                | `lint` → `typecheck` → `format:check` → `test` → `build` → `build-storybook`   |
+| push / PR                  | `.github/workflows/e2e.yml`                                     | ffmpeg を入れ、`build` → `e2e`（`frontend/` 以外を変えたときも動く）           |
 
 ## 開発の流れ: 部品を Storybook で先に作り、あとで画面に組み込む
 
