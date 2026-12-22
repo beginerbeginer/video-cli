@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.11.0](https://github.com/beginerbeginer/video-cli/compare/v0.10.0...v0.11.0) (2026-12-22)
+
+
+### 新機能
+
+* **frontend:** concat の画面を作る（複数選択・並べ替え・互換性の表示） ([#159](https://github.com/beginerbeginer/video-cli/issues/159)) ([21fb2be](https://github.com/beginerbeginer/video-cli/commit/21fb2be835a8b37aec1f5bd461609f6ecca7a72b))
+* **frontend:** 残りの 8 操作（thumbnail・gif・crop・rotate・mute・convert・audio_extract・info）の画面を作る ([#162](https://github.com/beginerbeginer/video-cli/issues/162)) ([d3d18a6](https://github.com/beginerbeginer/video-cli/commit/d3d18a6212786394f6087cc254de5053f7aa9a60))
+
+
+### 不具合の修正
+
+* **ffmpeg:** 音声の取り出しで出力の形式に合わせて音声を変換する ([#160](https://github.com/beginerbeginer/video-cli/issues/160)) ([b732422](https://github.com/beginerbeginer/video-cli/commit/b732422a81e35a44acb12ce5f9c3865dd0a9f472))
+
 ## [0.10.0](https://github.com/beginerbeginer/video-cli/compare/v0.9.0...v0.10.0) (2026-12-21)
 
 
