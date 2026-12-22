@@ -345,11 +345,13 @@ def _filler_duration(media: MediaInfo) -> float:
 
 def _concat_video_chain(index: int, media: MediaInfo, target: VideoStreamInfo) -> str:
     fps = _fps_expression(target.fps)
+    # Why not target.width・height: ffmpeg は回転の情報どおりに回してからフィルターに渡すので、
+    # 縦に撮った動画が 1 本目だと、回す前の大きさにそろえると横向きの出力になる。
+    width, height = target.display_size
     if media.video is None:
         rate = "" if fps is None else f":r={fps}"
-        size = f"{target.width}x{target.height}"
-        return f"color=c=black:s={size}{rate}:d={_filler_duration(media)},setsar=1,format=yuv420p[v{index}]"
-    size = f"{target.width}:{target.height}"
+        return f"color=c=black:s={width}x{height}{rate}:d={_filler_duration(media)},setsar=1,format=yuv420p[v{index}]"
+    size = f"{width}:{height}"
     # Why not scale=W:H だけにする: 縦横比の違う入力が引き伸ばされる。縮めて収め、余りは黒い帯で埋める。
     filters = [] if fps is None else [f"fps={fps}"]
     filters += [

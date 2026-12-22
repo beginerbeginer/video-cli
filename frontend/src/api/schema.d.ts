@@ -464,6 +464,11 @@ export interface components {
             height: number | null;
             /** Fps */
             fps: number | null;
+            /**
+             * Rotation
+             * @default 0
+             */
+            rotation: number;
         };
     };
     responses: never;

@@ -101,12 +101,17 @@ def _clip(
     fps: float = 30.0,
     video: bool = True,
     audio: bool = True,
+    rotation: int = 0,
 ) -> MediaInfo:
     return MediaInfo(
         path=path,
         duration_seconds=duration,
         format_name="mov,mp4,m4a,3gp,3g2,mj2",
-        video=VideoStreamInfo(codec_name="h264", width=size[0], height=size[1], fps=fps) if video else None,
+        video=(
+            VideoStreamInfo(codec_name="h264", width=size[0], height=size[1], fps=fps, rotation=rotation)
+            if video
+            else None
+        ),
         audio=AudioStreamInfo(codec_name="aac") if audio else None,
     )
 
@@ -149,6 +154,20 @@ class TestBuildConcatReencodeCommand(unittest.TestCase):
                 "out.mp4",
             ],
         )
+
+    def test_1本目に回転の情報があれば表示の向きの幅と高さにそろえる(self):
+        # ffmpeg はフィルターに渡す前に回転の情報どおりに回すので、そろえる先も回したあとの大きさにする。
+        command = build_concat_reencode_command([_clip("phone.mp4", rotation=90), _clip("b.mp4")], "out.mp4")
+
+        self.assertIn("scale=360:640:", _filter_graph(command)[0])
+        self.assertIn("pad=360:640:", _filter_graph(command)[0])
+
+    def test_回転の情報がある1本目にそろえて映像の無い入力は縦の黒い映像で補う(self):
+        command = build_concat_reencode_command(
+            [_clip("phone.mp4", rotation=270), _clip("b.m4a", duration=2.0, video=False)], "out.mp4"
+        )
+
+        self.assertIn("color=c=black:s=360x640:r=30:d=2.0,setsar=1,format=yuv420p[v1]", _filter_graph(command))
 
     def test_fpsが29_97のような分数ならfpsフィルターにも分数で渡す(self):
         command = build_concat_reencode_command([_clip("a.mp4", fps=30000 / 1001), _clip("b.mp4")], "out.mp4")

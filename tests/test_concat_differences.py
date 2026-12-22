@@ -173,6 +173,14 @@ class TestBuildConcatReencodeTarget(unittest.TestCase):
         self.assertIn(f"scale={target.resolution.replace('x', ':')}:", graph)
         self.assertIn(f"fps={target.fps},", graph)
 
+    def test_1本目に回転の情報があれば解像度は表示の向きで出す(self):
+        # 画面と CLI の「そろえる先」を、実際に書き出す幅と高さに合わせる。
+        first = replace(_media(width=1920, height=1080), video=replace(_media().video, rotation=90))
+
+        target = build_concat_reencode_target([first, _media()])
+
+        self.assertEqual(target.resolution, "1080x1920")
+
     def test_1本目に映像や音声が無ければその項目はNoneになる(self):
         # Arrange
         medias = [replace(_media(), video=None, audio=None), _media()]

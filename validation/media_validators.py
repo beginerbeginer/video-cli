@@ -58,6 +58,13 @@ def _resolution(video: VideoSignature) -> str:
     return f"{video.width}x{video.height}"
 
 
+def _display_resolution(media: MediaInfo) -> str:
+    # Why not _resolution（互換の判定と同じ値）: 縦に撮った動画は回す前の大きさを持つが、
+    # 再エンコードは回したあとの大きさで書き出す。「そろえる先」は実際の出力と同じ値を出す。
+    width, height = media.video.display_size
+    return f"{width}x{height}"
+
+
 def _fps(video: VideoSignature) -> str:
     # Why not media.video.fps をそのまま出す: 互換の判定は MediaFingerprint の丸めた値で比べている。
     # 丸める前の値を出すと、違いが無いのに数字だけ違って見えることがある。
@@ -122,7 +129,7 @@ def build_concat_reencode_target(media_infos: list[MediaInfo]) -> ConcatTarget:
     first = MediaFingerprint.from_media_info(media_infos[0])
     return ConcatTarget(
         video_codec=None if first.video is None else REENCODE_VIDEO_CODEC,
-        resolution=None if first.video is None else _resolution(first.video),
+        resolution=None if first.video is None else _display_resolution(media_infos[0]),
         fps=None if first.video is None else _fps(first.video),
         audio_codec=None if first.audio is None else REENCODE_AUDIO_CODEC,
     )
