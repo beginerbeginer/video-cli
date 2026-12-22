@@ -15,6 +15,11 @@
     "description": "種類: 複数の issue を束ねる親 issue や、ロードマップ"
   },
   {
+    "name": "fix",
+    "color": "D73A4A",
+    "description": "種類: 不具合を直す（セキュリティの修正を含む）"
+  },
+  {
     "name": "GUI刷新",
     "color": "D93F0B",
     "description": "取り組み: GUI を React + FastAPI に作り直す取り組み（#82）に属する"
