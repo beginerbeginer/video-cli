@@ -30,6 +30,9 @@ export default defineConfig([
     "dist",
     "coverage",
     "storybook-static",
+    // npm run e2e（Playwright）の出力
+    "test-results",
+    "playwright-report",
     "config-tests/fixtures",
     // openapi-typescript が生成する型。手で直さないので lint の対象から外す（npm run gen:api で作り直す）。
     "src/api/schema.d.ts",

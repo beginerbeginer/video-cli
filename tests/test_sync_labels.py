@@ -19,6 +19,8 @@ EXPECTED_NAMES = {
     "feat",
     "infra",
     "まとめ",
+    # 不具合を直す issue の種類。v1.0.0 の前の修正（#163・#164）でオーナーが足した
+    "fix",
     "GUI刷新",
     "領域:CLI",
     "領域:ロジック",
@@ -95,6 +97,13 @@ class TestLabelsFile(unittest.TestCase):
         names = {label.name for label in load_labels(LABELS_PATH)}
 
         self.assertEqual(names, EXPECTED_NAMES)
+
+    def test_fixのラベルはGitHubに先に作ったものと同じ色と説明にする(self):
+        # Why not 色や説明を変えてよい: 同期は上書きするので、GitHub に先に作ったものと違えば黙って書き換わる
+        (fix,) = [label for label in load_labels(LABELS_PATH) if label.name == "fix"]
+
+        self.assertEqual(fix.color.upper(), "D73A4A")
+        self.assertEqual(fix.description, "種類: 不具合を直す（セキュリティの修正を含む）")
 
     def test_領域のラベルは同じ色にそろえる(self):
         colors = {label.color.lower() for label in load_labels(LABELS_PATH) if label.name.startswith("領域:")}

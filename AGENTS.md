@@ -2,14 +2,22 @@
 
 ## プロジェクト概要
 
-FFmpeg をラップしたシンプルな動画処理 CLI ツール。
-Python 製、外部ライブラリへの実行時依存なし。パッケージ管理は `uv`。
+FFmpeg をラップしたシンプルな動画処理ツール。ターミナルの CLI と、ブラウザの GUI がある。
+パッケージ管理は Python が `uv`、画面（`frontend/`）が npm。
+
+| 使い方 | 起動 | 実行時の依存 |
+|---|---|---|
+| CLI | `uv run python main.py` | Python の標準ライブラリだけ（`api/` を参照しない） |
+| GUI | `uv run video-gui` | FastAPI・uvicorn。画面は React（`frontend/` をビルドした `frontend/dist`） |
 
 ## コマンド
 
 ```bash
-# アプリ起動
+# CLI の起動
 uv run python main.py
+
+# GUI の起動（先に画面をビルドしておく: npm --prefix frontend run build）
+uv run video-gui
 
 # テスト実行
 uv run pytest
@@ -18,18 +26,22 @@ uv run pytest
 uv run pytest -v
 ```
 
+画面（`frontend/`）のコマンドは `frontend/README.md` にある。E2E は `npm --prefix frontend run e2e`（先に画面をビルドする）。
+
 ## アーキテクチャ
 
 依存の向きは一方向のみ（上位が下位を参照し、逆方向は禁止）。
 
 ```
-domain/        ← ドメインモデル（MediaInfo, TrimRange など）。外部依存なし
+domain/        ← ドメインモデル（MediaInfo, TrimRange など）と操作の表（operations.py）。外部依存なし
 ffmpeg/        ← FFmpeg/ffprobe ラッパー。domain を参照
 validation/    ← 入力バリデーション。domain を参照
 shared/        ← 共通ユーティリティ（errors, formatters）
-ui/            ← プロンプト・メニュー・レビュー画面
-usecases/      ← ユースケースフロー。ffmpeg/validation/ui を組み合わせる
-main.py        ← エントリーポイント・ディスパッチ
+usecases/      ← ユースケースフロー。ffmpeg/validation を組み合わせる。UI は UIPort 越しに使う
+ui/cli/        ← CLI のプロンプト・メニュー・レビュー画面
+main.py        ← CLI のエントリーポイント・ディスパッチ
+api/           ← FastAPI（GUI の API とビルドした画面の配信）。usecases/ffmpeg/validation を参照し、ui/ は参照しない
+frontend/      ← React の画面。api/ とは HTTP だけでつながる（Python のコードを参照しない）
 ```
 
 ## Review guidelines
@@ -57,16 +69,49 @@ main.py        ← エントリーポイント・ディスパッチ
 
 ## 各機能の実装パターン
 
-新機能は必ず以下の4つをセットで実装する：
+新機能は CLI と GUI の両方から使えるようにする。次の順で足す。
+
+**1. 処理（Python）**: 次の 4 つをセットで実装する
 
 | ファイル | 役割 |
 |---------|------|
 | `ffmpeg/commands.py` | `build_XXX_command()` 追加 |
-| `usecases/xxx_flow.py` | `XxxForm`, `run_xxx_flow()` など |
+| `usecases/xxx_flow.py` | `XxxForm`、`run_xxx_flow()`（CLI）、`validate_xxx_form()` と `build_xxx_command_from_form()`（対話しない検証とコマンド生成。GUI の API が使う） |
 | `tests/test_xxx_flow.py` | フローのテスト |
 | `tests/test_commands.py` | コマンド生成のテスト |
 
-さらに `domain/operations.py`・`ui/main_menu.py`・`main.py` の3箇所を更新する。
+- `validate_xxx_form()` は、項目ごとの検査を `with form_field("xxx_raw"):`（`usecases/form_validation.py`）で囲む。`ValidationError` に項目名が付き、画面はその項目の横にエラーを出す
+
+**2. CLI**: 次を更新する
+
+| ファイル | 役割 |
+|---------|------|
+| `domain/operations.py` | 操作の id、表示名（`OPERATION_LABELS`）、サイドバーのまとまり（`OPERATION_GROUP_OF`） |
+| `main.py` | `build_operation_handlers()` に `run_xxx_flow` を足す |
+
+- `ui/cli/main_menu.py` は `OPERATION_LABELS` から作るので、直さなくてよい
+
+**3. API**: `api/operation_specs_basic.py` に登録する
+
+- `XxxParams`（項目名は `XxxForm` と同じ。値は文字列で受ける）を書く
+- `BASIC_OPERATION_SPECS` に `_spec(...)` を 1 つ足す。進捗の % に使う「予定の出力の長さ」が元の長さと違うときは、`expected_duration` を渡す（例: speed は元の長さ ÷ 倍率）
+- 決まった選択肢から選ぶ項目は `FIELD_CHOICES` に足す（例: rotate の `direction`）
+- テストは `tests/test_api_operations_basic.py` に足す
+
+**4. 画面**: `frontend/src/app/forms/` にフォームを足す
+
+| ファイル | 役割 |
+|---------|------|
+| `operations/XxxSettings.tsx` | 設定の欄。受け取るのは `SettingsProps`（`field(name)`・`choices`・`mediaInfo`）だけ |
+| `operation-forms.ts` | `operationForms` に `{ description, fieldLabels, Settings }` を 1 つ足す |
+| `operation-forms.test.tsx` | preview に送った params を確かめるテストを 1 つ足す |
+| `fixtures/operations.json` | テストとストーリーで使う `/api/operations` の写しに、新しい操作の既定値と選択肢を足す |
+
+- `field("xxx_raw")` は `{ name, value, onChange, error }` を返す。`NumberField`・`TimeInput`・`CrfField` にそのまま広げて渡せる（`<NumberField {...field("xxx_raw")} label="…" />`）。`error` には API の 422 のその項目のメッセージが入る
+- 数値の範囲は `number-ranges.ts` の `NUMBER_RANGES` に足して、`{...NUMBER_RANGES.xxx}` で渡す。最後に判断するのは API
+- `fieldLabels` は、エラーの一覧に出す項目の表示名
+- 入力ファイル・出力ファイル・出力名の提案・preview・422・上書きの確認・実行は `OperationForm` が受け持つので、操作ごとに書かなくてよい。出力名の提案を変えたいときだけ `suggestOutputPath` を渡す（例: convert）
+- 新しい部品が要るときは、先に下の「フロントエンド（`frontend/`）の UI」の順で Storybook に作る
 
 ### フロントエンド（`frontend/`）の UI
 
@@ -106,7 +151,7 @@ Co-Authored-By: <ツール名> (<実際のモデル名>) <noreply アドレス>
 | `feat!` / `fix!`、または本文に `BREAKING CHANGE:` | 互換性を壊す変更 | メジャーを上げる（0.x の間はマイナー） |
 | `refactor` / `test` / `docs` / `ci` / `build` / `chore` / `style` / `revert` | 利用者から見た動きが変わらない変更 | 上げない（リリースに載らない） |
 
-- `feat` ラベルの issue は `feat` のコミットになる。`infra` ラベルの issue は主に `refactor` / `ci` / `chore` / `docs` などになる
+- `feat` ラベルの issue は `feat` のコミットになる。`fix` ラベルの issue は `fix` のコミットになる。`infra` ラベルの issue は主に `refactor` / `ci` / `chore` / `docs` などになる
 - 1 つのコミットに種類の違う変更を混ぜない。混ざるならコミットを分ける
 - 形が違うコミットは CI（`conventional-commits` の `commits`）が警告を出す。失敗にはしないが、リリースに載らなくなるので直す
 
@@ -172,6 +217,7 @@ PR は **Squash and merge** だけでマージする（issue #127）。1 つの 
 | `feat` | 新しい機能を追加する |
 | `infra` | 内部の改善・リファクタリング・開発環境の整備。利用者から見た機能は変わらない |
 | `まとめ` | 複数の issue を束ねる親 issue や、ロードマップ |
+| `fix` | 不具合を直す（セキュリティの修正を含む） |
 
 **取り組み**: 該当するときだけ付ける
 
