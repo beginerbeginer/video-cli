@@ -2,13 +2,16 @@ import { useEffect, useState } from "react";
 
 import { useViewport } from "@/app/use-viewport";
 import { JobHistory } from "@/components/job/JobHistory";
+import type { JobHistoryItem } from "@/components/job/JobHistory";
 import { JobPanel } from "@/components/job/JobPanel";
 import type { JobPanelProps } from "@/components/job/JobPanel";
 import { JobPanelSheet } from "@/components/job/JobPanelSheet";
 import { LogViewer } from "@/components/job/LogViewer";
 import type { OperationSummary } from "@/lib/api-types";
 
+import { isTerminal } from "./job-state";
 import { useJob } from "./use-job";
+import { useJobSummary } from "./use-job-summary";
 
 import type { JobSession } from "./use-job-session";
 import type { ReactNode } from "react";
@@ -78,6 +81,36 @@ function ActiveJob({ jobId, session, operations, handlers }: ActiveJobProps) {
   );
 }
 
+interface BackgroundJobProps {
+  item: JobHistoryItem;
+  report: JobSession["report"];
+}
+
+// 実行パネルに出ていないジョブ（次を始めた・フォームに戻った・下から出るパネルを閉じた）の履歴の状態を、終わるまで合わせる（#164）。何も描かない。
+function BackgroundJob({ item, report }: BackgroundJobProps): ReactNode {
+  const summary = useJobSummary(item.id);
+  const { id, operation, outputFile } = item;
+  const status = summary?.status;
+  const fetchedOperation = summary?.operation ?? operation;
+  const fetchedOutputFile = summary?.outputFile ?? outputFile;
+
+  useEffect(() => {
+    if (status === undefined) {
+      return;
+    }
+    report(id, { operation: fetchedOperation, outputFile: fetchedOutputFile, status });
+  }, [report, id, fetchedOperation, fetchedOutputFile, status]);
+
+  return;
+}
+
+// shownJobId: 実行パネル（ActiveJob）が今追っているジョブ。パネルが出ていなければ undefined。
+function backgroundJobsOf(session: JobSession, shownJobId: string | undefined): ReactNode {
+  return session.history
+    .filter((item) => item.id !== shownJobId && !isTerminal(item.status))
+    .map((item) => <BackgroundJob key={item.id} item={item} report={session.report} />);
+}
+
 /**
 実行パネルの中身（今のジョブ・ログ・履歴）を組み立て、置き場所を画面幅で切り替える。
 PC 幅と狭い幅では AppShell の実行パネルの列（フォームの右、狭いと下）に、スマホ幅では下から出るパネルに入れる（#131）。
@@ -87,6 +120,9 @@ export function JobArea({ session, operations, selectedOperation, onContinueWith
   const { currentJobId } = session;
   // 閉じたジョブを覚える。新しいジョブが始まったら、閉じていても開き直す。
   const [closedJobId, setClosedJobId] = useState<string>();
+  // 下から出るパネルは、閉じると中身（ActiveJob）ごと消える。そのあいだは今のジョブも、ここで追う。
+  const isSheetClosed = viewport !== "wide" && closedJobId === currentJobId;
+  const backgroundJobs = backgroundJobsOf(session, isSheetClosed ? undefined : currentJobId);
 
   const handlers: PanelHandlers = {
     onCopyPath: copy,
@@ -114,7 +150,7 @@ export function JobArea({ session, operations, selectedOperation, onContinueWith
       />
     );
   } else if (selectedOperation === undefined) {
-    return;
+    return backgroundJobs;
   } else {
     current = (
       <JobPanel
@@ -137,22 +173,31 @@ export function JobArea({ session, operations, selectedOperation, onContinueWith
   );
 
   if (viewport === "wide") {
-    return content;
+    return (
+      <>
+        {content}
+        {backgroundJobs}
+      </>
+    );
   }
   // スマホ幅で、まだ何も始めていないときは出さない。フォームを広く使う。
   if (currentJobId === undefined) {
-    return;
+    return backgroundJobs;
   }
   const status = session.history.find((item) => item.id === currentJobId)?.status ?? "queued";
+  // Why not content の中に置く: 下から出るパネルは、閉じると中身ごと消えるので、追うのが止まる。
   return (
-    <JobPanelSheet
-      open={closedJobId !== currentJobId}
-      status={status}
-      onOpenChange={(isOpen) => {
-        setClosedJobId(isOpen ? undefined : currentJobId);
-      }}
-    >
-      {content}
-    </JobPanelSheet>
+    <>
+      {backgroundJobs}
+      <JobPanelSheet
+        open={closedJobId !== currentJobId}
+        status={status}
+        onOpenChange={(isOpen) => {
+          setClosedJobId(isOpen ? undefined : currentJobId);
+        }}
+      >
+        {content}
+      </JobPanelSheet>
+    </>
   );
 }
