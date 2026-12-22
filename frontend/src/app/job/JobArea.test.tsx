@@ -15,6 +15,8 @@ import { jobViews } from "./fixtures";
 import { JobArea } from "./JobArea";
 import { useJobSession } from "./use-job-session";
 
+import type { JobView } from "./job-state";
+
 const TRIM = operations[0];
 const REQUEST = {
   operation: "trim",
@@ -88,6 +90,30 @@ async function startJob() {
 
 function panel() {
   return screen.getByRole("region", { name: "実行状況" });
+}
+
+// ジョブごとに GET の答えを変えられるようにする。SSE は終わりを知らせないまま開いておく。
+function respondJobsById(views: Record<string, JobView>) {
+  server.use(
+    http.get("/api/jobs/:jobId", ({ params }) => {
+      const view = views[String(params["jobId"])];
+      return view === undefined
+        ? HttpResponse.json({ detail: "not found" }, { status: 404 })
+        : HttpResponse.json(view);
+    }),
+  );
+  respondEvents([["status", { status: "running" }]], { keepOpen: true });
+}
+
+// 履歴は新しい順なので、前のジョブは 2 行目になる。
+function previousJobRow() {
+  const history = screen.getByRole("region", { name: "このセッションのジョブ" });
+  const rows = within(history).getAllByRole("listitem");
+  const [, previous] = rows;
+  if (previous === undefined || rows.length !== 2) {
+    throw new Error(`履歴の行が 2 つではありません（${String(rows.length)} 行）。`);
+  }
+  return previous;
 }
 
 describe("JobArea", () => {
@@ -247,6 +273,71 @@ describe("JobArea", () => {
     // Assert
     await waitFor(() => {
       expect(posted()).toBe(2);
+    });
+  });
+
+  describe("前のジョブの履歴の状態（#164）", () => {
+    it("前のジョブが終わった直後に次のジョブを始めると、前のジョブは最後の状態（完了）になる", async () => {
+      // Arrange
+      acceptJobs();
+      const views: Record<string, JobView> = { "job-1": jobViews.running };
+      respondJobsById(views);
+      renderArea();
+      await startJob();
+      expect(await within(panel()).findByText("実行中")).toBeInTheDocument();
+
+      // Act
+      views["job-1"] = { ...jobViews.succeeded, id: "job-1" };
+      views["job-2"] = { ...jobViews.queued, id: "job-2" };
+      await startJob();
+
+      // Assert
+      expect(await within(previousJobRow()).findByText("完了")).toBeInTheDocument();
+    });
+
+    it("前のジョブが動いているあいだに次のジョブを始めると、前のジョブは終わったあとの状態（失敗）になる", async () => {
+      // Arrange
+      acceptJobs();
+      const views: Record<string, JobView> = { "job-1": jobViews.running };
+      respondJobsById(views);
+      renderArea();
+      await startJob();
+      expect(await within(panel()).findByText("実行中")).toBeInTheDocument();
+      views["job-2"] = { ...jobViews.queued, id: "job-2" };
+      await startJob();
+      expect(await within(previousJobRow()).findByText("実行中")).toBeInTheDocument();
+
+      // Act
+      views["job-1"] = { ...jobViews.failed, id: "job-1" };
+
+      // Assert
+      expect(
+        await within(previousJobRow()).findByText("失敗", {}, { timeout: 3000 }),
+      ).toBeInTheDocument();
+    });
+
+    it("スマホ幅で下から出るパネルを閉じているあいだに終わっても、開くボタンの状態が最後の状態（完了）になる", async () => {
+      // Arrange
+      const restore = stubMatchMedia(MOBILE_QUERY);
+      acceptJobs();
+      const views: Record<string, JobView> = { "job-1": jobViews.running };
+      respondJobsById(views);
+      renderArea();
+      await startJob();
+      const dialog = await screen.findByRole("dialog", { name: "実行状況" });
+      expect(await within(panel()).findByText("実行中")).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+
+      // Act
+      views["job-1"] = { ...jobViews.succeeded, id: "job-1" };
+
+      // Assert
+      const reopen = screen.getByRole("button", { name: /実行状況を見る/ });
+      expect(await within(reopen).findByText("完了", {}, { timeout: 3000 })).toBeInTheDocument();
+      restore();
     });
   });
 
