@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { healthQuery, operationGroupsQuery, operationsQuery } from "@/api/queries";
+import { ConcatForm } from "@/app/forms/concat/ConcatForm";
 import { INFO_OPERATION, MediaInfoView } from "@/app/forms/MediaInfoView";
 import { formDefinitionOf } from "@/app/forms/operation-forms";
 import { OperationForm } from "@/app/forms/OperationForm";
@@ -15,6 +16,8 @@ import { OperationSidebar } from "@/components/layout/OperationSidebar";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
 const FFMPEG_INSTALL_GUIDE_URL = "https://ffmpeg.org/download.html";
+// concat は入力がファイルの配列なので、operation-forms の表には載せず、専用のフォーム（ConcatForm）を出す。
+const CONCAT_OPERATION = "concat";
 
 export default function App() {
   const [theme, setTheme] = useTheme();
@@ -38,8 +41,21 @@ export default function App() {
   const definition = selected === undefined ? undefined : formDefinitionOf(selected.id);
   // info は実行しないので、ジョブを動かしていなければ実行パネルを出さない。
   const isRunnable = selected !== undefined && selected.id !== INFO_OPERATION;
+  const runDisabledReason =
+    health.data?.ffmpeg === false ? "ffmpeg が見つからないため実行できません" : undefined;
 
   const renderMain = () => {
+    if (selected?.id === CONCAT_OPERATION) {
+      return (
+        <ConcatForm
+          key={String(formRevision)}
+          operation={selected}
+          onStart={jobs.start}
+          initialInputFile={inputFile}
+          runDisabledReason={runDisabledReason}
+        />
+      );
+    }
     if (selected?.id === INFO_OPERATION) {
       return (
         <MediaInfoView
@@ -62,9 +78,7 @@ export default function App() {
         onStart={jobs.start}
         initialInputFile={inputFile}
         onInputFileChange={setInputFile}
-        runDisabledReason={
-          health.data?.ffmpeg === false ? "ffmpeg が見つからないため実行できません" : undefined
-        }
+        runDisabledReason={runDisabledReason}
       />
     );
   };

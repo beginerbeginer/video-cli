@@ -74,7 +74,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     name: "FileBrowserDialog",
     summary: "フォルダ移動・パンくず。開く / 保存 / 複数選択のモード",
     issue: 106,
-    usedIn: [94],
+    usedIn: [94, 98],
     status: "画面で使用中",
   },
   {
@@ -146,21 +146,21 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     name: "CommandPreview",
     summary: "生成される ffmpeg コマンドの表示とコピー",
     issue: 107,
-    usedIn: [96, 97],
+    usedIn: [96, 97, 98],
     status: "画面で使用中",
   },
   {
     name: "OutputExistsWarning",
     summary: "出力ファイルがすでにあるときの警告",
     issue: 107,
-    usedIn: [96, 97],
+    usedIn: [96, 97, 98],
     status: "画面で使用中",
   },
   {
     name: "OperationFormLayout",
     summary: "入力・パラメータ・出力・実行ボタンの区画のレイアウト",
     issue: 107,
-    usedIn: [96, 97],
+    usedIn: [96, 97, 98],
     status: "画面で使用中",
   },
 
@@ -169,7 +169,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     name: "JobPanel",
     summary: "ジョブの状態（待機中・実行中・完了・失敗・キャンセル済み）とキャンセル",
     issue: 108,
-    usedIn: [95],
+    usedIn: [95, 98],
     status: "画面で使用中",
   },
   {
@@ -198,13 +198,13 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     summary: "結合するファイルの追加・削除・並べ替え",
     issue: 108,
     usedIn: [98],
-    status: "作成済み",
+    status: "画面で使用中",
   },
   {
     name: "ConcatCompatibility",
     summary: "結合方法（コピー / 再エンコード）と理由の表示",
     issue: 108,
     usedIn: [98],
-    status: "作成済み",
+    status: "画面で使用中",
   },
 ];

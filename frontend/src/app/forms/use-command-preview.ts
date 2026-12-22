@@ -6,7 +6,8 @@ import { parseFieldErrors } from "@/api/field-errors";
 import type { ApiFieldError } from "@/api/field-errors";
 import { useDebouncedValue } from "@/app/files/use-debounced-value";
 
-import type { FormValues } from "./form-types";
+// preview に送る params。concat の input_files はパスの配列なので、文字列の値（FormValues）だけでなく配列も受ける。
+export type PreviewParameters = Readonly<Record<string, string | readonly string[]>>;
 
 // 打ち終わったとみなすまでの時間。1 文字ごとに呼ぶと、打っている途中の値（"2." など）でエラーが出たり消えたりする。
 export const PREVIEW_DELAY_MS = 400;
@@ -22,7 +23,10 @@ type PreviewOutcome =
   | { status: "ready"; commandText: string; doesOutputExist: boolean }
   | { status: "invalid"; errors: ApiFieldError[] };
 
-async function fetchPreview(operation: string, parameters: FormValues): Promise<PreviewOutcome> {
+async function fetchPreview(
+  operation: string,
+  parameters: PreviewParameters,
+): Promise<PreviewOutcome> {
   const { data, error, response } = await apiClient.POST("/api/operations/{operation}/preview", {
     params: { path: { operation } },
     body: { params: parameters },
@@ -50,13 +54,16 @@ async function fetchPreview(operation: string, parameters: FormValues): Promise<
 */
 export function useCommandPreview(
   operation: string,
-  parameters: FormValues,
+  parameters: PreviewParameters,
   isEnabled: boolean,
 ): PreviewState {
   // オブジェクトのまま待つと、描き直すたびに別のオブジェクトになって待ち直し続ける。文字列にして比べる。
   const key = JSON.stringify(parameters);
   const settledKey = useDebouncedValue(key, PREVIEW_DELAY_MS);
-  const settledParameters = useMemo(() => JSON.parse(settledKey) as FormValues, [settledKey]);
+  const settledParameters = useMemo(
+    () => JSON.parse(settledKey) as PreviewParameters,
+    [settledKey],
+  );
   const isSettled = settledKey === key;
   const query = useQuery({
     queryKey: ["preview", operation, settledKey],
