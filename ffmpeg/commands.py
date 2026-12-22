@@ -3,7 +3,9 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Generator
 
+from domain.audio_formats import AUDIO_CODEC_BY_EXTENSION
 from domain.trim_range import TrimRange
+from shared.errors import ValidationError
 
 
 def build_trim_command(
@@ -180,6 +182,15 @@ def build_audio_extract_command(
     input_file: str,
     output_file: str,
 ) -> list[str]:
+    # -c:a copy にしない。copy は元の音声の形式のまま出力の入れ物に詰めるだけなので、
+    # AAC の音声を .mp3 に出すと失敗し、.wav に出すと中身が AAC のままの再生できないファイルになる。
+    # 元の音声が出力と同じ形式のときだけ copy にする案は、ffprobe の結果をここまで渡す必要があり
+    # 変更が大きいので採らない。時間はかかるが、常に出力の拡張子に合わせて変換する。
+    ext = Path(output_file).suffix.lower()
+    audio_codec = AUDIO_CODEC_BY_EXTENSION.get(ext)
+    if audio_codec is None:
+        supported = ", ".join(sorted(AUDIO_CODEC_BY_EXTENSION))
+        raise ValidationError(f"対応していない音声拡張子です: {ext}\n対応形式: {supported}")
     return [
         "ffmpeg",
         "-y",
@@ -187,7 +198,7 @@ def build_audio_extract_command(
         input_file,
         "-vn",
         "-c:a",
-        "copy",
+        audio_codec,
         output_file,
     ]
 
