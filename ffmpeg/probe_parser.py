@@ -17,6 +17,23 @@ def find_stream(streams: list[dict], codec_type: str) -> dict | None:
     return next((s for s in streams if s.get("codec_type") == codec_type), None)
 
 
+def _to_degrees(raw: object) -> int | None:
+    try:
+        return round(float(raw)) % 360
+    except (TypeError, ValueError):
+        return None
+
+
+def extract_rotation(stream: dict) -> int:
+    """回転の情報を 0〜359 度で返す。無い・読めないときは 0 度。"""
+    # 今の ffprobe は side data の Display Matrix に、古い動画や古い ffprobe は tags.rotate に書く。
+    for side_data in stream.get("side_data_list", []):
+        degrees = _to_degrees(side_data.get("rotation"))
+        if degrees is not None:
+            return degrees
+    return _to_degrees(stream.get("tags", {}).get("rotate")) or 0
+
+
 def extract_video_info(stream: dict | None) -> VideoStreamInfo | None:
     if stream is None:
         return None
@@ -26,6 +43,7 @@ def extract_video_info(stream: dict | None) -> VideoStreamInfo | None:
         width=stream.get("width"),
         height=stream.get("height"),
         fps=parse_fps(stream.get("avg_frame_rate")),
+        rotation=extract_rotation(stream),
     )
 
 

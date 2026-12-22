@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 
+from domain.media_info import AudioStreamInfo, MediaInfo, VideoStreamInfo
 from domain.trim_range import TrimRange
 from ffmpeg.commands import (
     build_audio_extract_command,
@@ -92,20 +93,60 @@ class TestBuildConcatCopyCommand(unittest.TestCase):
         )
 
 
+def _clip(
+    path: str,
+    *,
+    duration: float | None = 5.0,
+    size: tuple[int, int] = (640, 360),
+    fps: float = 30.0,
+    video: bool = True,
+    audio: bool = True,
+    rotation: int = 0,
+) -> MediaInfo:
+    return MediaInfo(
+        path=path,
+        duration_seconds=duration,
+        format_name="mov,mp4,m4a,3gp,3g2,mj2",
+        video=(
+            VideoStreamInfo(codec_name="h264", width=size[0], height=size[1], fps=fps, rotation=rotation)
+            if video
+            else None
+        ),
+        audio=AudioStreamInfo(codec_name="aac") if audio else None,
+    )
+
+
+def _filter_graph(command: list[str]) -> list[str]:
+    return command[command.index("-filter_complex") + 1].split(";")
+
+
 class TestBuildConcatReencodeCommand(unittest.TestCase):
-    def test_basic(self):
-        command = build_concat_reencode_command("list.txt", "out.mp4")
+    def test_入力ごとに1本目の解像度とfpsへそろえてからconcatフィルターでつなぐ(self):
+        command = build_concat_reencode_command(
+            [_clip("a.mp4"), _clip("b.mp4", size=(1280, 720), fps=24.0)],
+            "out.mp4",
+        )
+
+        video = "fps=30,scale=640:360:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+        video += "pad=640:360:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p,setpts=PTS-STARTPTS"
+        audio = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS"
         self.assertEqual(
             command,
             [
                 "ffmpeg",
                 "-y",
-                "-f",
-                "concat",
-                "-safe",
-                "0",
                 "-i",
-                "list.txt",
+                "a.mp4",
+                "-i",
+                "b.mp4",
+                "-filter_complex",
+                f"[0:v]{video}[v0];[0:a]{audio}[a0];"
+                f"[1:v]{video}[v1];[1:a]{audio}[a1];"
+                "[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]",
+                "-map",
+                "[v]",
+                "-map",
+                "[a]",
                 "-c:v",
                 "libx264",
                 "-c:a",
@@ -113,6 +154,61 @@ class TestBuildConcatReencodeCommand(unittest.TestCase):
                 "out.mp4",
             ],
         )
+
+    def test_1本目に回転の情報があれば表示の向きの幅と高さにそろえる(self):
+        # ffmpeg はフィルターに渡す前に回転の情報どおりに回すので、そろえる先も回したあとの大きさにする。
+        command = build_concat_reencode_command([_clip("phone.mp4", rotation=90), _clip("b.mp4")], "out.mp4")
+
+        self.assertIn("scale=360:640:", _filter_graph(command)[0])
+        self.assertIn("pad=360:640:", _filter_graph(command)[0])
+
+    def test_回転の情報がある1本目にそろえて映像の無い入力は縦の黒い映像で補う(self):
+        command = build_concat_reencode_command(
+            [_clip("phone.mp4", rotation=270), _clip("b.m4a", duration=2.0, video=False)], "out.mp4"
+        )
+
+        self.assertIn("color=c=black:s=360x640:r=30:d=2.0,setsar=1,format=yuv420p[v1]", _filter_graph(command))
+
+    def test_fpsが29_97のような分数ならfpsフィルターにも分数で渡す(self):
+        command = build_concat_reencode_command([_clip("a.mp4", fps=30000 / 1001), _clip("b.mp4")], "out.mp4")
+
+        self.assertTrue(_filter_graph(command)[0].startswith("[0:v]fps=30000/1001,"))
+
+    def test_音声の無い入力にはその長さの無音を足す(self):
+        command = build_concat_reencode_command([_clip("a.mp4"), _clip("b.mp4", duration=3.5, audio=False)], "out.mp4")
+
+        self.assertIn(
+            "anullsrc=r=48000:cl=stereo:d=3.5,aformat=sample_fmts=fltp:channel_layouts=stereo[a1]",
+            _filter_graph(command),
+        )
+
+    def test_映像の無い入力にはその長さの黒い映像を足す(self):
+        command = build_concat_reencode_command([_clip("a.mp4"), _clip("b.mp3", duration=2.0, video=False)], "out.mp4")
+
+        self.assertIn(
+            "color=c=black:s=640x360:r=30:d=2.0,setsar=1,format=yuv420p[v1]",
+            _filter_graph(command),
+        )
+
+    def test_1本目に音声が無ければ音声を出さず2本目以降の音声も使わない(self):
+        command = build_concat_reencode_command([_clip("a.mp4", audio=False), _clip("b.mp4")], "out.mp4")
+
+        graph = _filter_graph(command)
+        self.assertEqual(graph[-1], "[v0][v1]concat=n=2:v=1:a=0[v]")
+        self.assertFalse(any(part.startswith("[1:a]") for part in graph))
+        self.assertNotIn("[a]", command)
+        self.assertNotIn("-c:a", command)
+
+    def test_1本目に映像が無ければ映像を出さない(self):
+        command = build_concat_reencode_command([_clip("a.m4a", video=False), _clip("b.mp4")], "out.mp4")
+
+        self.assertEqual(_filter_graph(command)[-1], "[a0][a1]concat=n=2:v=0:a=1[a]")
+        self.assertNotIn("[v]", command)
+        self.assertNotIn("-c:v", command)
+
+    def test_足りないストリームを補う入力の長さが分からなければValidationErrorになる(self):
+        with self.assertRaises(ValidationError):
+            build_concat_reencode_command([_clip("a.mp4"), _clip("b.mp4", duration=None, audio=False)], "out.mp4")
 
 
 class TestBuildVolumeCommand(unittest.TestCase):

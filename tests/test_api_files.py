@@ -264,7 +264,7 @@ class TestProbe(_ApiWithRootTestCase):
                 "path": str(self.video),
                 "duration_seconds": 12.5,
                 "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
-                "video": {"codec_name": "h264", "width": 1920, "height": 1080, "fps": 30.0},
+                "video": {"codec_name": "h264", "width": 1920, "height": 1080, "fps": 30.0, "rotation": 0},
                 "audio": {"codec_name": "aac"},
                 "size_bytes": len(b"video"),
             },

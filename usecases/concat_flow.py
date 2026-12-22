@@ -82,10 +82,12 @@ def open_concat_list_file(form: ConcatForm) -> AbstractContextManager[str]:
     return create_concat_list_file(form.input_files)
 
 
-def build_concat_command_from_form(form: ConcatForm, compatible: bool, concat_list_file: str) -> list[str]:
+def build_concat_command_from_form(
+    form: ConcatForm, media_infos: list[MediaInfo], compatible: bool, concat_list_file: str
+) -> list[str]:
     # リストファイルを中で作らないのは、作ったファイルを消す時機をコマンドを動かす側が決めるため
     strategy = choose_concat_strategy(compatible)
-    return strategy.build(concat_list_file, form.output_file)
+    return strategy.build(media_infos, concat_list_file, form.output_file)
 
 
 def collect_concat_files(form: ConcatForm, count: int, ui: UIPort) -> list[str]:
@@ -181,22 +183,22 @@ def edit_concat_form(form: ConcatForm, ui: UIPort) -> ConcatForm:
     return replace(form, input_files=update_concat_file(form.input_files, index, value))
 
 
-def execute_concat(form: ConcatForm, compatible: bool, dry_run: bool = False) -> None:
+def execute_concat(form: ConcatForm, media_infos: list[MediaInfo], compatible: bool, dry_run: bool = False) -> None:
     with open_concat_list_file(form) as concat_list_file:
-        command = build_concat_command_from_form(form, compatible, concat_list_file)
+        command = build_concat_command_from_form(form, media_infos, compatible, concat_list_file)
         execute_with_output(command, form.output_file, dry_run)
 
 
 def run_concat_iteration(form: ConcatForm, ui: UIPort) -> FlowResult:
-    compatible_ref: list = [None]
+    probed: dict = {}
 
     def collect_with_capture(f, u):
         result = collect_concat_input(f, u)
-        compatible_ref[0] = result[2]
+        probed["media_infos"], probed["compatible"] = result[1], result[2]
         return result
 
     def execute_fn(f, dry_run):
-        execute_concat(f, compatible_ref[0], dry_run=dry_run)
+        execute_concat(f, probed["media_infos"], probed["compatible"], dry_run=dry_run)
 
     return run_generic_iteration(
         form,

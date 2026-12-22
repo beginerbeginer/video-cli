@@ -25,16 +25,16 @@ class ConcatParams(BaseModel):
 
 
 @contextmanager
-def _open_concat_command(form: ConcatForm, compatible: bool) -> Iterator[list[str]]:
+def _open_concat_command(form: ConcatForm, media_infos: list[MediaInfo], compatible: bool) -> Iterator[list[str]]:
     with open_concat_list_file(form) as concat_list_file:
-        yield build_concat_command_from_form(form, compatible, concat_list_file)
+        yield build_concat_command_from_form(form, media_infos, compatible, concat_list_file)
 
 
 def plan_concat_command(form: ConcatForm, validated: tuple[list[MediaInfo], bool]) -> CommandPlan:
-    _media_infos, compatible = validated
+    media_infos, compatible = validated
     return CommandPlan(
-        preview=build_concat_command_from_form(form, compatible, CONCAT_LIST_PLACEHOLDER),
-        open=lambda: _open_concat_command(form, compatible),
+        preview=build_concat_command_from_form(form, media_infos, compatible, CONCAT_LIST_PLACEHOLDER),
+        open=lambda: _open_concat_command(form, media_infos, compatible),
     )
 
 

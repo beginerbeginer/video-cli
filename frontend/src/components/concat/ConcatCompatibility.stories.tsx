@@ -92,6 +92,9 @@ export const Incompatible: Story = {
     ]);
     await expect(canvas.getByText("1920×1080・29.97 fps・映像 h264・音声 aac")).toBeVisible();
     await expect(
+      canvas.getByText("解像度の違う動画は、縦横比を保ったまま収め、余りを黒い帯で埋めます。"),
+    ).toBeVisible();
+    await expect(
       canvas.getByText("2 本目 phone.mov を外すと、コピーで速く結合できます。"),
     ).toBeVisible();
   },
@@ -107,6 +110,19 @@ export const IncompatibleWithoutRemovable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByText(/を外すと/)).not.toBeInTheDocument();
+  },
+};
+
+export const IncompatibleSameResolution: Story = {
+  name: "互換なし（解像度は同じ）",
+  args: {
+    ...INCOMPATIBLE,
+    differences: INCOMPATIBLE.differences.filter(({ field }) => field !== "resolution"),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // 解像度がそろっていれば黒い帯は付かないので、その説明は出さない。
+    await expect(canvas.queryByText(/黒い帯/)).not.toBeInTheDocument();
   },
 };
 

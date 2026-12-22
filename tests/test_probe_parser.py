@@ -65,6 +65,31 @@ class TestExtractVideoInfo(unittest.TestCase):
         self.assertIsNone(extract_video_info(None))
 
 
+def _video_stream(**extra) -> dict:
+    return {"codec_type": "video", "codec_name": "h264", "width": 640, "height": 360, **extra}
+
+
+class TestExtractRotation(unittest.TestCase):
+    def test_回転の情報が無ければ0度(self):
+        self.assertEqual(extract_video_info(_video_stream()).rotation, 0)
+
+    def test_side_dataのrotationを読む(self):
+        stream = _video_stream(side_data_list=[{"side_data_type": "Display Matrix", "rotation": 90}])
+
+        self.assertEqual(extract_video_info(stream).rotation, 90)
+
+    def test_負の角度は0から359度に直す(self):
+        stream = _video_stream(side_data_list=[{"side_data_type": "Display Matrix", "rotation": -90}])
+
+        self.assertEqual(extract_video_info(stream).rotation, 270)
+
+    def test_古い動画のtagsのrotateも読む(self):
+        self.assertEqual(extract_video_info(_video_stream(tags={"rotate": "270"})).rotation, 270)
+
+    def test_読めない値は0度として扱う(self):
+        self.assertEqual(extract_video_info(_video_stream(tags={"rotate": "abc"})).rotation, 0)
+
+
 class TestExtractAudioInfo(unittest.TestCase):
     def test_valid_stream(self):
         stream = {"codec_type": "audio", "codec_name": "aac"}
