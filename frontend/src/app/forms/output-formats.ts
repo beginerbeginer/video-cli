@@ -1,7 +1,8 @@
 import { extensionOf, replaceExtension, suggestOutputPath } from "./output-name";
 
 /**
-出力の形式（拡張子）の選択肢。API（validation/file_validators.py）の SUPPORTED_XXX_EXTENSIONS の写しを画面に持つ。
+出力の形式（拡張子）の選択肢。API の写しを画面に持つ（動画は validation/file_validators.py の
+SUPPORTED_VIDEO_EXTENSIONS、音声は domain/audio_formats.py の AUDIO_CODEC_BY_EXTENSION）。
 Why not /api/operations で返す: number-ranges.ts と同じ理由。選択肢は出力名を作る近道で、
 出力ファイルの欄には自由に書ける。最後に判断するのは API で、対応していない拡張子は 422 で出力ファイルの横に出る。
 並びはよく使うものを先にした。
