@@ -82,6 +82,13 @@ function ReencodeView({ files, differences, target, removableToCopy }: ConcatCom
           <span>{formatTarget(target)}</span>
         </p>
       )}
+      {/* Why not 解像度が同じときも出す: 映像の無い結合や、fps だけが違う結合では帯は付かないので、言うと誤解を招く。 */}
+      {target?.resolution !== undefined &&
+        differences.some(({ field }) => field === "resolution") && (
+          <p className="text-sm text-muted-foreground">
+            解像度の違う動画は、縦横比を保ったまま収め、余りを黒い帯で埋めます。
+          </p>
+        )}
       {removableToCopy.length > 0 && (
         <ul className="text-sm text-muted-foreground">
           {removableToCopy.map((index) => (

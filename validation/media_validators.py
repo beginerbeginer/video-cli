@@ -116,8 +116,8 @@ def find_removable_to_copy(media_infos: list[MediaInfo]) -> list[int]:
 def build_concat_reencode_target(media_infos: list[MediaInfo]) -> ConcatTarget:
     """再エンコードで結合したときに書き出される値。
 
-    解像度と fps はコマンドで指定していないが、ffmpeg は 1 本目に合わせて書き出す
-    （2 本目以降は縦横比を保たずに引き伸ばされる）。
+    解像度と fps は 1 本目に合わせる。build_concat_reencode_command が入力ごとに fps・scale・pad で
+    そろえるので、2 本目以降は縦横比を保ったまま縮め、余りは黒い帯で埋める（引き伸ばさない）。
     """
     first = MediaFingerprint.from_media_info(media_infos[0])
     return ConcatTarget(
@@ -155,7 +155,15 @@ def format_compatibility_verdict(compatible: bool) -> str:
     return "- 判定: 互換なし。再エンコード結合に切り替えます。"
 
 
+def format_reencode_target_line(media_infos: list[MediaInfo]) -> list[str]:
+    target = build_concat_reencode_target(media_infos)
+    if target.resolution is None:
+        return []
+    return [f"- そろえる先: 1 本目の {target.resolution}・{target.fps} fps（縦横比を保ち、余りは黒い帯で埋めます）"]
+
+
 def build_concat_compatibility_report(media_infos: list[MediaInfo]) -> str:
     entries = [format_compatibility_entry(i, m) for i, m in enumerate(media_infos, start=1)]
-    verdict = format_compatibility_verdict(are_concat_streams_compatible(media_infos))
-    return "\n".join(["結合互換性チェック結果:"] + entries + [verdict])
+    compatible = are_concat_streams_compatible(media_infos)
+    target = [] if compatible else format_reencode_target_line(media_infos)
+    return "\n".join(["結合互換性チェック結果:"] + entries + [format_compatibility_verdict(compatible)] + target)

@@ -124,6 +124,12 @@ class TestBuildConcatCompatibilityReport(unittest.TestCase):
         self.assertIn("互換なし", report)
         self.assertIn("再エンコード", report)
 
+    def test_互換が無ければ1本目にそろえる先と縦横比を保つことを伝える(self):
+        a = _make_media(v_codec="h264")
+        b = _make_media(v_codec="hevc")
+        report = build_concat_compatibility_report([a, b])
+        self.assertIn("- そろえる先: 1 本目の 1920x1080・29.97 fps（縦横比を保ち、余りは黒い帯で埋めます）", report)
+
 
 if __name__ == "__main__":
     unittest.main()
