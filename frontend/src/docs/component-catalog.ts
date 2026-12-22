@@ -81,7 +81,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     name: "MediaInfoPanel",
     summary: "長さ・解像度・コーデック・fps・サイズを 1 行の帯で表示",
     issue: 106,
-    usedIn: [94],
+    usedIn: [94, 97],
     status: "画面で使用中",
   },
 
@@ -140,7 +140,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     summary: "回転・反転の向きをアイコンボタンで選ぶ",
     issue: 107,
     usedIn: [97],
-    status: "作成済み",
+    status: "画面で使用中",
   },
   {
     name: "CommandPreview",

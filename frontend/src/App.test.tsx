@@ -83,12 +83,12 @@ describe("App", () => {
     const sidebar = await findSidebar();
 
     // Act
-    await userEvent.click(within(sidebar).getByRole("button", { name: /回転・反転する/ }));
+    await userEvent.click(within(sidebar).getByRole("button", { name: /動画を結合する/ }));
 
     // Assert
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("回転・反転する");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("動画を結合する");
     expect(screen.getByText("準備中")).toBeInTheDocument();
-    expect(within(sidebar).getByRole("button", { name: /回転・反転する/ })).toHaveAttribute(
+    expect(within(sidebar).getByRole("button", { name: /動画を結合する/ })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -176,6 +176,55 @@ describe("App", () => {
     // Assert
     expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveValue("/videos/out.mp4");
     expect(within(aside).getByRole("region", { name: "実行状況" })).toHaveTextContent("未実行");
+  });
+
+  it("回転・反転を選ぶと、向きを選ぶフォームが出る", async () => {
+    // Arrange
+    renderApp();
+
+    // Act
+    await selectOperation(/回転・反転する/);
+
+    // Assert
+    expect(screen.getByRole("heading", { name: "回転・反転する" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "右 90°" })).toBeChecked();
+  });
+
+  it("動画情報を選ぶと、入力ファイルとメディア情報だけを出し、実行ボタンは出さない", async () => {
+    // Arrange
+    renderApp();
+    await selectOperation(/動画情報を確認する/);
+
+    // Act
+    await chooseInputFile();
+
+    // Assert
+    expect(screen.getByRole("heading", { name: "動画情報を確認する" })).toBeInTheDocument();
+    const panel = within(await screen.findByRole("region", { name: "メディア情報" }));
+    expect(await panel.findByText("1920×1080")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "実行する" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "出力ファイル" })).not.toBeInTheDocument();
+    expect(screen.queryByText("準備中")).not.toBeInTheDocument();
+    // 実行するものが無いので、まだジョブを動かしていなければ実行パネルも出さない。
+    expect(screen.queryByRole("complementary", { name: "実行パネル" })).not.toBeInTheDocument();
+  });
+
+  it("動画情報で選んだファイルは、別の操作に切り替えてもそのまま使う", async () => {
+    // Arrange
+    renderApp();
+    await selectOperation(/動画情報を確認する/);
+    await chooseInputFile();
+
+    // Act
+    await selectOperation(/音声を抽出する/);
+
+    // Assert
+    expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveValue(
+      "/home/user/videos/旅行_2026.mp4",
+    );
+    expect(screen.getByRole("textbox", { name: "出力ファイル" })).toHaveValue(
+      "/home/user/videos/旅行_2026-audio.mp3",
+    );
   });
 
   it("別の操作に切り替えても、選んだ入力ファイルはそのまま使う", async () => {

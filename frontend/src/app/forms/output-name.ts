@@ -41,3 +41,15 @@ export function directoryOf(path: string): string {
   // "/a.mp4" の親は "/"。区切りを外すと空になってしまう。
   return path.slice(0, slash === 0 ? 1 : slash);
 }
+
+// パスの拡張子（"." から。小文字にそろえる）。無ければ空を返す。
+export function extensionOf(path: string): string {
+  return splitName(path.slice(lastSeparatorIndex(path) + 1)).extension.toLowerCase();
+}
+
+// パスの拡張子を付け替える（"/a/b.mp4", ".mov" → "/a/b.mov"）。拡張子が無ければ足す。
+export function replaceExtension(path: string, extension: string): string {
+  const slash = lastSeparatorIndex(path);
+  const { stem } = splitName(path.slice(slash + 1));
+  return `${path.slice(0, slash + 1)}${stem}${extension}`;
+}

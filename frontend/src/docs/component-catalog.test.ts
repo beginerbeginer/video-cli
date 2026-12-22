@@ -123,12 +123,21 @@ describe("componentCatalog", () => {
     expect(statuses).toStrictEqual(names.map(() => "画面で使用中"));
   });
 
-  it("#97 で使う回転の向きの部品は、まだ作成済みのまま", () => {
+  it("#97 で画面に組み込んだ回転の向きの部品は画面で使用中になっている", () => {
     // Arrange / Act
-    const status = componentCatalog.find((entry) => entry.name === "RotateDirectionPicker")?.status;
+    const entry = componentCatalog.find((item) => item.name === "RotateDirectionPicker");
 
     // Assert
-    expect(status).toBe("作成済み");
+    expect(entry?.status).toBe("画面で使用中");
+    expect(entry?.usedIn).toContain(97);
+  });
+
+  it("#97 の info の画面で使うメディア情報パネルに、#97 が載っている", () => {
+    // Arrange / Act
+    const entry = componentCatalog.find((item) => item.name === "MediaInfoPanel");
+
+    // Assert
+    expect(entry?.usedIn).toContain(97);
   });
 
   it("部品名が重複していない", () => {

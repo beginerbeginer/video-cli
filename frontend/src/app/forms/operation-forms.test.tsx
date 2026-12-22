@@ -32,21 +32,24 @@ function recordLastPreview() {
   return last;
 }
 
-async function renderOperation(id: keyof typeof operationForms) {
+async function renderOperation(
+  id: keyof typeof operationForms,
+  { inputFile = VIDEO, operation = operationSummaryOf(id) } = {},
+) {
   const last = recordLastPreview();
   render(
     <QueryClientProvider client={createQueryClient({ retry: false })}>
       <OperationForm
-        operation={operationSummaryOf(id)}
+        operation={operation}
         definition={operationForms[id]}
-        initialInputFile={VIDEO}
+        initialInputFile={inputFile}
         onStart={() => Promise.resolve({ ok: true, jobId: "job-1" })}
       />
     </QueryClientProvider>,
   );
   // 入力ファイルの情報（長さ・fps）を使う欄があるので、読み込みを待つ。
   const panel = within(await screen.findByRole("region", { name: "メディア情報" }));
-  await panel.findByText("1920×1080");
+  await panel.findByText("長さ");
   return { lastPreview: last };
 }
 
@@ -68,19 +71,31 @@ describe("各操作のフォーム", () => {
     localStorage.clear();
   });
 
-  it("数値系の 6 操作のフォームがあり、ほかの操作には無い", () => {
-    // Arrange / Act
-    const ids = ["trim", "resize", "volume", "speed", "fps", "compress", "rotate", "concat"];
-
-    // Assert
-    expect(ids.filter((id) => formDefinitionOf(id) !== undefined)).toStrictEqual([
+  it("concat と info のほかの 13 操作にフォームがある", () => {
+    // Arrange
+    const ids = [
       "trim",
       "resize",
       "volume",
       "speed",
       "fps",
       "compress",
-    ]);
+      "thumbnail",
+      "gif",
+      "crop",
+      "rotate",
+      "mute",
+      "convert",
+      "audio_extract",
+      "concat",
+      "info",
+    ];
+
+    // Act
+    const withForm = ids.filter((id) => formDefinitionOf(id) !== undefined);
+
+    // Assert
+    expect(withForm).toStrictEqual(ids.slice(0, -2));
   });
 
   it("trim: 時間は秒か HH:MM:SS で入れ、切り出す範囲を帯で示して preview に送る", async () => {
@@ -193,5 +208,176 @@ describe("各操作のフォーム", () => {
     // Assert
     expect(screen.getByText("標準（23）と比べて、サイズはおよそ 0.56 倍")).toBeInTheDocument();
     await expectPreviewed(lastPreview, { crf_raw: "28" });
+  });
+
+  it("thumbnail: 書き出す位置を秒か HH:MM:SS で入れ、画像の出力名を提案する", async () => {
+    // Arrange
+    const { lastPreview } = await renderOperation("thumbnail");
+    const position = screen.getByRole("textbox", { name: "書き出す位置" });
+
+    // Act
+    await userEvent.clear(position);
+    await userEvent.type(position, "00:00:30");
+
+    // Assert
+    expect(position).toHaveAccessibleDescription(/秒数 または HH:MM:SS/);
+    expect(screen.getByText("= 30 秒")).toBeInTheDocument();
+    await expectPreviewed(lastPreview, {
+      timestamp_raw: "00:00:30",
+      output_file: "/home/user/videos/旅行_2026-thumbnail.jpg",
+    });
+  });
+
+  it("thumbnail: 動画の長さを超えた位置は、その場でエラーにする", async () => {
+    // Arrange
+    await renderOperation("thumbnail");
+    const position = screen.getByRole("textbox", { name: "書き出す位置" });
+
+    // Act
+    await userEvent.clear(position);
+    await userEvent.type(position, "1000");
+
+    // Assert
+    expect(position).toHaveAccessibleDescription(/動画の長さ（00:12:34.32）を超えています。/);
+  });
+
+  it("gif: fps と幅を範囲つきで入れ、GIF の出力名を提案する", async () => {
+    // Arrange
+    const { lastPreview } = await renderOperation("gif");
+    const fps = screen.getByRole("spinbutton", { name: "フレームレート" });
+    const width = screen.getByRole("spinbutton", { name: "幅" });
+
+    // Act
+    await userEvent.clear(fps);
+    await userEvent.type(fps, "15");
+    await userEvent.clear(width);
+    await userEvent.type(width, "320");
+
+    // Assert
+    expect(fps).toHaveAccessibleDescription(/範囲: 1〜60 fps/);
+    expect(width).toHaveAccessibleDescription(/範囲: 16〜1920 px/);
+    await expectPreviewed(lastPreview, {
+      fps_raw: "15",
+      width_raw: "320",
+      output_file: "/home/user/videos/旅行_2026.gif",
+    });
+  });
+
+  it("crop: 幅・高さ・位置を入れ、元の解像度を横に出す", async () => {
+    // Arrange
+    const { lastPreview } = await renderOperation("crop");
+    const width = screen.getByRole("spinbutton", { name: "幅" });
+    const x = screen.getByRole("spinbutton", { name: "左からの位置（X）" });
+
+    // Act
+    await userEvent.clear(width);
+    await userEvent.type(width, "640");
+    await userEvent.clear(x);
+    await userEvent.type(x, "100");
+
+    // Assert
+    expect(screen.getByText("元の解像度: 1920×1080")).toBeInTheDocument();
+    expect(width).toHaveAccessibleDescription(/範囲: 2〜7680 px/);
+    await expectPreviewed(lastPreview, {
+      width: "640",
+      height: "720",
+      x: "100",
+      y: "0",
+      output_file: "/home/user/videos/旅行_2026-cropped.mp4",
+    });
+  });
+
+  it("rotate: API の選択肢の向きをアイコンボタンで選び、preview に送る", async () => {
+    // Arrange
+    const { lastPreview } = await renderOperation("rotate");
+    const directions = within(screen.getByRole("group", { name: "回転・反転の向き" }));
+    expect(directions.getByRole("radio", { name: "右 90°" })).toBeChecked();
+
+    // Act
+    await userEvent.click(directions.getByRole("radio", { name: "左右反転" }));
+
+    // Assert
+    expect(directions.getAllByRole("radio")).toHaveLength(5);
+    await expectPreviewed(lastPreview, { direction: "hflip" });
+  });
+
+  it("rotate: API の選択肢に無い向きは出さない", async () => {
+    // Arrange
+    const summary = operationSummaryOf("rotate");
+    const operation = {
+      ...summary,
+      choices: { direction: summary.choices["direction"]?.slice(0, 3) ?? [] },
+    };
+
+    // Act
+    await renderOperation("rotate", { operation });
+
+    // Assert
+    const directions = within(screen.getByRole("group", { name: "回転・反転の向き" }));
+    expect(
+      directions.getAllByRole("radio").map((radio) => radio.getAttribute("value")),
+    ).toStrictEqual(["right90", "left90", "rot180"]);
+  });
+
+  it("mute: 設定する項目は無く、入力と出力だけを preview に送る", async () => {
+    // Arrange / Act
+    const { lastPreview } = await renderOperation("mute");
+
+    // Assert
+    expect(screen.getByText("設定する項目はありません。")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(lastPreview.params).toStrictEqual({
+        input_file: VIDEO,
+        output_file: "/home/user/videos/旅行_2026-muted.mp4",
+      });
+    });
+  });
+
+  it("mute: 音声の無い動画では、取り除く音声が無いことを知らせる", async () => {
+    // Arrange / Act
+    await renderOperation("mute", { inputFile: "/home/user/videos/画面収録.mp4" });
+
+    // Assert
+    expect(
+      await screen.findByText("この動画には音声がありません。出力は入力と同じ内容になります。"),
+    ).toBeInTheDocument();
+  });
+
+  it("convert: 入力と同じ形式は選べず、入力と違う形式で出力名を提案する", async () => {
+    // Arrange
+    const { lastPreview } = await renderOperation("convert");
+    const formats = within(screen.getByRole("group", { name: "出力の形式" }));
+    expect(screen.getByRole("textbox", { name: "出力ファイル" })).toHaveValue(
+      "/home/user/videos/旅行_2026.mov",
+    );
+    expect(formats.queryByRole("button", { name: ".mp4" })).not.toBeInTheDocument();
+
+    // Act
+    await userEvent.click(formats.getByRole("button", { name: ".mkv" }));
+
+    // Assert
+    expect(formats.getByRole("button", { name: ".mkv" })).toHaveAttribute("aria-pressed", "true");
+    await expectPreviewed(lastPreview, { output_file: "/home/user/videos/旅行_2026.mkv" });
+  });
+
+  it("audio_extract: 出力の拡張子の選択肢を示し、選んだ拡張子の出力名にする", async () => {
+    // Arrange
+    const { lastPreview } = await renderOperation("audio_extract");
+    const formats = within(screen.getByRole("group", { name: "出力の形式" }));
+    expect(formats.getAllByRole("button").map((button) => button.textContent)).toStrictEqual([
+      ".mp3",
+      ".aac",
+      ".m4a",
+      ".wav",
+    ]);
+    expect(formats.getByRole("button", { name: ".mp3" })).toHaveAttribute("aria-pressed", "true");
+
+    // Act
+    await userEvent.click(formats.getByRole("button", { name: ".m4a" }));
+
+    // Assert
+    await expectPreviewed(lastPreview, {
+      output_file: "/home/user/videos/旅行_2026-audio.m4a",
+    });
   });
 });
