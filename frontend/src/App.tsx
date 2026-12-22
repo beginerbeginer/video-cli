@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { healthQuery, operationGroupsQuery, operationsQuery } from "@/api/queries";
 import { ConcatForm } from "@/app/forms/concat/ConcatForm";
+import { INFO_OPERATION, MediaInfoView } from "@/app/forms/MediaInfoView";
 import { formDefinitionOf } from "@/app/forms/operation-forms";
 import { OperationForm } from "@/app/forms/OperationForm";
 import { JobArea } from "@/app/job/JobArea";
@@ -38,6 +39,8 @@ export default function App() {
   const isListFailed = operations.isError || groups.isError;
   const selected = operations.data?.find((operation) => operation.id === selectedId);
   const definition = selected === undefined ? undefined : formDefinitionOf(selected.id);
+  // info は実行しないので、ジョブを動かしていなければ実行パネルを出さない。
+  const isRunnable = selected !== undefined && selected.id !== INFO_OPERATION;
   const runDisabledReason =
     health.data?.ffmpeg === false ? "ffmpeg が見つからないため実行できません" : undefined;
 
@@ -53,9 +56,20 @@ export default function App() {
         />
       );
     }
-    return selected === undefined || definition === undefined ? (
-      <OperationPlaceholder operation={selected} />
-    ) : (
+    if (selected?.id === INFO_OPERATION) {
+      return (
+        <MediaInfoView
+          key={`${selected.id}:${String(formRevision)}`}
+          operation={selected}
+          initialInputFile={inputFile}
+          onInputFileChange={setInputFile}
+        />
+      );
+    }
+    if (selected === undefined || definition === undefined) {
+      return <OperationPlaceholder operation={selected} />;
+    }
+    return (
       <OperationForm
         // 操作ごとに値を作り直す。key を変えないと、前の操作の値（trim の開始時間など）が残る。
         key={`${selected.id}:${String(formRevision)}`}
@@ -88,7 +102,7 @@ export default function App() {
         )
       }
       aside={
-        selected === undefined && jobs.currentJobId === undefined ? undefined : (
+        !isRunnable && jobs.currentJobId === undefined ? undefined : (
           <JobArea
             session={jobs}
             operations={operations.data ?? []}

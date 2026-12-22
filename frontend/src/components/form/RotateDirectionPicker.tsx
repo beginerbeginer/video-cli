@@ -21,6 +21,9 @@ export interface RotateDirectionPickerProps {
   value: RotateDirection;
   onChange: (value: RotateDirection) => void;
   name?: string;
+  // 選べる向きの値（API の /api/operations の choices）。省くとすべての向きを出す。
+  // 部品の知らない値はアイコンと説明が無いので出さない。
+  values?: readonly string[] | undefined;
   disabled?: boolean | undefined;
 }
 
@@ -30,9 +33,14 @@ export function RotateDirectionPicker({
   value,
   onChange,
   name = "direction",
+  values,
   disabled,
 }: RotateDirectionPickerProps) {
   const descriptionId = useId();
+  const directions =
+    values === undefined
+      ? ROTATE_DIRECTIONS
+      : ROTATE_DIRECTIONS.filter((direction) => values.includes(direction.value));
   const selected = ROTATE_DIRECTIONS.find((direction) => direction.value === value);
 
   return (
@@ -43,7 +51,7 @@ export function RotateDirectionPicker({
     >
       <legend className="mb-1.5 text-sm leading-none font-medium">回転・反転の向き</legend>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {ROTATE_DIRECTIONS.map((direction) => {
+        {directions.map((direction) => {
           const Icon = ICONS[direction.value];
           return (
             <label key={direction.value} className="relative">

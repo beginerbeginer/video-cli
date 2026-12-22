@@ -10,15 +10,17 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 interface PickerExampleProps {
   initialValue: RotateDirection;
   disabled?: boolean;
+  values?: readonly string[];
   onChange: (value: RotateDirection) => void;
 }
 
-function PickerExample({ initialValue, disabled, onChange }: PickerExampleProps) {
+function PickerExample({ initialValue, disabled, values, onChange }: PickerExampleProps) {
   const [value, setValue] = useState(initialValue);
   return (
     <RotateDirectionPicker
       value={value}
       disabled={disabled}
+      values={values}
       onChange={(next) => {
         setValue(next);
         onChange(next);
@@ -72,6 +74,19 @@ export const Keyboard: Story = {
     await expect(canvas.getByRole("radio", { name: "左 90°" })).toHaveFocus();
     await expect(args.onChange).toHaveBeenLastCalledWith("left90");
     await expect(canvas.getByText(descriptionOf("left90"))).toBeInTheDocument();
+  },
+};
+
+export const LimitedValues: Story = {
+  name: "選べる向きを絞る",
+  args: { values: ["right90", "left90", "unknown"] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // 部品の知らない値（"unknown"）はアイコンも説明も無いので出さない。
+    await expect(canvas.getAllByRole("radio").map((radio) => radio.getAttribute("value"))).toEqual([
+      "right90",
+      "left90",
+    ]);
   },
 };
 

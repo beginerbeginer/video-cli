@@ -38,11 +38,14 @@ const COMMON_LABELS: Readonly<Record<string, string>> = {
   [OUTPUT_FIELD]: "出力ファイル",
 };
 
+type OutputSuggester = (inputPath: string, defaultOutput: string) => string;
+
 // 既定値は CLI の XxxForm の値（"./input.mp4" など）なので、設定の項目だけを使う。
 // Why not 入力ファイルにも既定値を入れる: 画面では存在しないパスになり、開いた途端に「見つかりません」が出る。
 function initialValues(
   defaults: Record<string, unknown> | null,
   initialInputFile: string,
+  suggest: OutputSuggester,
 ): FormValues {
   const values: FormValues = Object.fromEntries(
     Object.entries(defaults ?? {}).map(([name, value]) => [
@@ -54,7 +57,7 @@ function initialValues(
   return {
     ...values,
     [INPUT_FIELD]: initialInputFile,
-    [OUTPUT_FIELD]: suggestOutputPath(initialInputFile, defaultOutput),
+    [OUTPUT_FIELD]: suggest(initialInputFile, defaultOutput),
   };
 }
 
@@ -76,8 +79,9 @@ export function OperationForm({
   initialInputFile = "",
   onInputFileChange,
 }: OperationFormProps) {
+  const suggest = definition.suggestOutputPath ?? suggestOutputPath;
   const form = useForm<FormValues>({
-    defaultValues: initialValues(operation.defaults, initialInputFile),
+    defaultValues: initialValues(operation.defaults, initialInputFile, suggest),
   });
   const watched = useWatch({ control: form.control });
   // preview と実行に送るのは、API の params の項目（既定値と同じ項目）だけにする。API は知らない項目を断る。
@@ -129,8 +133,8 @@ export function OperationForm({
     const defaultOutput = operation.defaults?.[OUTPUT_FIELD];
     const fallback = typeof defaultOutput === "string" ? defaultOutput : "";
     // 提案のまま（または空）なら新しい入力に合わせて提案し直す。手で直した出力ファイルは書き換えない。
-    if (outputFile === "" || outputFile === suggestOutputPath(inputFile, fallback)) {
-      setField(OUTPUT_FIELD, suggestOutputPath(path, fallback));
+    if (outputFile === "" || outputFile === suggest(inputFile, fallback)) {
+      setField(OUTPUT_FIELD, suggest(path, fallback));
     }
     setField(INPUT_FIELD, path);
     setInputSource(source);
@@ -178,6 +182,7 @@ export function OperationForm({
       settings={
         <Settings
           field={field}
+          choices={operation.choices}
           mediaInfo={mediaInfo?.status === "ready" ? mediaInfo.info : undefined}
         />
       }

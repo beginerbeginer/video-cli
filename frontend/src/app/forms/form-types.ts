@@ -1,3 +1,4 @@
+import type { components } from "@/api/schema";
 import type { MediaInfo } from "@/lib/api-types";
 
 import type { ReactNode } from "react";
@@ -19,8 +20,12 @@ export interface FieldBinding {
   error: string | undefined;
 }
 
+// /api/operations の choices（項目名 → 選べる値）。rotate の direction など。
+export type OperationChoices = components["schemas"]["OperationSummary"]["choices"];
+
 export interface SettingsProps {
   field: (name: string) => FieldBinding;
+  choices: OperationChoices;
   // 入力ファイルの情報（読めたときだけ）。trim の範囲の帯や speed の出力の長さの目安に使う。
   mediaInfo: MediaInfo | undefined;
 }
@@ -34,4 +39,6 @@ export interface OperationFormDefinition {
   // 設定の項目名 → 画面の表示名。エラーの一覧（「音量の倍率: …」）に使う。
   fieldLabels: Readonly<Record<string, string>>;
   Settings: (props: SettingsProps) => ReactNode;
+  // 出力ファイルの名前の提案を操作ごとに変えるとき（convert）。省くと suggestOutputPath を使う。
+  suggestOutputPath?: (inputPath: string, defaultOutput: string) => string;
 }
