@@ -1,0 +1,135 @@
+{
+  "folder": {
+    "path": "/home/user/videos/結合",
+    "parent": "/home/user/videos",
+    "entries": [
+      {
+        "name": "part1.mp4",
+        "path": "/home/user/videos/結合/part1.mp4",
+        "kind": "file",
+        "size": 10485760,
+        "modified": "2026-12-01T12:00:00+09:00",
+        "is_video": true
+      },
+      {
+        "name": "part2.mp4",
+        "path": "/home/user/videos/結合/part2.mp4",
+        "kind": "file",
+        "size": 8388608,
+        "modified": "2026-12-01T12:05:00+09:00",
+        "is_video": true
+      },
+      {
+        "name": "phone.mov",
+        "path": "/home/user/videos/結合/phone.mov",
+        "kind": "file",
+        "size": 20971520,
+        "modified": "2026-12-02T09:00:00+09:00",
+        "is_video": true
+      }
+    ]
+  },
+  "media": {
+    "part1": {
+      "path": "/home/user/videos/結合/part1.mp4",
+      "duration_seconds": 125.0,
+      "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+      "video": { "codec_name": "h264", "width": 1920, "height": 1080, "fps": 29.97003 },
+      "audio": { "codec_name": "aac" },
+      "size_bytes": 10485760
+    },
+    "part2": {
+      "path": "/home/user/videos/結合/part2.mp4",
+      "duration_seconds": 95.0,
+      "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+      "video": { "codec_name": "h264", "width": 1920, "height": 1080, "fps": 29.97003 },
+      "audio": { "codec_name": "aac" },
+      "size_bytes": 8388608
+    },
+    "phone": {
+      "path": "/home/user/videos/結合/phone.mov",
+      "duration_seconds": 248.0,
+      "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+      "video": { "codec_name": "hevc", "width": 1280, "height": 720, "fps": 60 },
+      "audio": { "codec_name": "aac" },
+      "size_bytes": 20971520
+    },
+    "silent": {
+      "path": "/home/user/videos/結合/silent.mp4",
+      "duration_seconds": null,
+      "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+      "video": { "codec_name": "h264", "width": 1920, "height": 1080, "fps": 29.97003 },
+      "audio": null,
+      "size_bytes": 1024
+    }
+  },
+  "checks": {
+    "copy": {
+      "compatible": true,
+      "report": "",
+      "media": [],
+      "strategy": "copy",
+      "differences": [],
+      "target": null,
+      "removable_to_copy": []
+    },
+    "reencode": {
+      "compatible": false,
+      "report": "",
+      "media": [],
+      "strategy": "reencode",
+      "differences": [
+        {
+          "index": 1,
+          "path": "/home/user/videos/結合/phone.mov",
+          "field": "video_codec",
+          "value": "hevc",
+          "expected": "h264"
+        },
+        {
+          "index": 1,
+          "path": "/home/user/videos/結合/phone.mov",
+          "field": "resolution",
+          "value": "1280x720",
+          "expected": "1920x1080"
+        },
+        {
+          "index": 1,
+          "path": "/home/user/videos/結合/phone.mov",
+          "field": "fps",
+          "value": "60",
+          "expected": "29.97"
+        }
+      ],
+      "target": {
+        "video_codec": "h264",
+        "resolution": "1920x1080",
+        "fps": "29.97",
+        "audio_codec": "aac"
+      },
+      "removable_to_copy": []
+    },
+    "removable": {
+      "compatible": false,
+      "report": "",
+      "media": [],
+      "strategy": "reencode",
+      "differences": [
+        {
+          "index": 2,
+          "path": "/home/user/videos/結合/phone.mov",
+          "field": "video_codec",
+          "value": "hevc",
+          "expected": "h264"
+        }
+      ],
+      "target": {
+        "video_codec": "h264",
+        "resolution": "1920x1080",
+        "fps": "29.97",
+        "audio_codec": null
+      },
+      "removable_to_copy": [2]
+    }
+  }
+}

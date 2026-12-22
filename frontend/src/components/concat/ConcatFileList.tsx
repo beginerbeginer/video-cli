@@ -16,6 +16,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, XIcon } from "lucide-react";
 import { useId } from "react";
 
+import { fieldId } from "@/components/form/field-id";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fileName, formatDuration } from "@/lib/format-job";
@@ -41,7 +42,11 @@ export interface ConcatFileListProps {
   files: readonly ConcatFileItem[];
   onFilesChange: (files: readonly ConcatFileItem[]) => void;
   onAddFiles: () => void;
+  // ファイルの id → そのファイルのエラー（API の 422 の input_files.N のメッセージなど）。
+  errors?: Readonly<Partial<Record<string, string>>>;
 }
+
+const NO_ERRORS: Readonly<Partial<Record<string, string>>> = {};
 
 const SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
   draggable:
@@ -67,7 +72,12 @@ function buildAnnouncements(files: readonly ConcatFileItem[]): Announcements {
 }
 
 // 結合するファイルの一覧。上から順に結合する。一覧の中身は親が持ち、変えたいときは onFilesChange で知らせる。
-export function ConcatFileList({ files, onFilesChange, onAddFiles }: ConcatFileListProps) {
+export function ConcatFileList({
+  files,
+  onFilesChange,
+  onAddFiles,
+  errors = NO_ERRORS,
+}: ConcatFileListProps) {
   const headingId = useId();
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -123,6 +133,7 @@ export function ConcatFileList({ files, onFilesChange, onAddFiles }: ConcatFileL
                     position={index + 1}
                     isFirst={index === 0}
                     isLast={index === files.length - 1}
+                    error={errors[file.id]}
                     onMove={(step) => {
                       change(moveByStep(files, file.id, step));
                     }}
@@ -155,11 +166,21 @@ interface ConcatFileRowProps {
   position: number;
   isFirst: boolean;
   isLast: boolean;
+  error: string | undefined;
   onMove: (step: -1 | 1) => void;
   onRemove: () => void;
 }
 
-function ConcatFileRow({ file, position, isFirst, isLast, onMove, onRemove }: ConcatFileRowProps) {
+function ConcatFileRow({
+  file,
+  position,
+  isFirst,
+  isLast,
+  error,
+  onMove,
+  onRemove,
+}: ConcatFileRowProps) {
+  const errorId = useId();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: file.id,
   });
@@ -175,6 +196,7 @@ function ConcatFileRow({ file, position, isFirst, isLast, onMove, onRemove }: Co
       className={cn(
         "flex items-center gap-2 rounded-md border bg-card p-2",
         mismatched.length > 0 && "border-warning/40",
+        error !== undefined && "border-destructive/60",
         isDragging && "relative z-10 shadow-md",
       )}
     >
@@ -185,6 +207,15 @@ function ConcatFileRow({ file, position, isFirst, isLast, onMove, onRemove }: Co
         aria-label={`${name} をドラッグして並べ替え`}
         {...attributes}
         {...listeners}
+        // API の 422 は項目名を input_files.N（N は結合する順）で返す。エラーの一覧（OperationFormLayout）が
+        // 同じ規則で id を引いて、この行へ移れるようにする。行の中で最初に押せるつまみに付け、移った先から並べ替えや削除に進める。
+        id={fieldId(`input_files.${String(position - 1)}`)}
+        // dnd-kit の操作の説明は残したまま、エラーを足す。
+        aria-describedby={
+          error === undefined
+            ? attributes["aria-describedby"]
+            : `${errorId} ${attributes["aria-describedby"]}`
+        }
       >
         <GripVerticalIcon />
       </Button>
@@ -210,6 +241,11 @@ function ConcatFileRow({ file, position, isFirst, isLast, onMove, onRemove }: Co
             </Badge>
           ))}
         </div>
+        {error !== undefined && (
+          <p id={errorId} role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
         {mismatched.length > 0 && (
           <span className="sr-only">{`ほかのファイルと合わない項目: ${mismatched.map((tag) => tag.label).join("、")}`}</span>
         )}
