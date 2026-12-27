@@ -18,12 +18,13 @@ def _make_media(
     height: int = 1080,
     fps: float = 29.97,
     a_codec: str = "aac",
+    rotation: int = 0,
 ) -> MediaInfo:
     return MediaInfo(
         path=path,
         duration_seconds=duration,
         format_name=format_name,
-        video=VideoStreamInfo(codec_name=v_codec, width=width, height=height, fps=fps),
+        video=VideoStreamInfo(codec_name=v_codec, width=width, height=height, fps=fps, rotation=rotation),
         audio=AudioStreamInfo(codec_name=a_codec),
     )
 
@@ -129,6 +130,17 @@ class TestBuildConcatCompatibilityReport(unittest.TestCase):
         b = _make_media(v_codec="hevc")
         report = build_concat_compatibility_report([a, b])
         self.assertIn("- そろえる先: 1 本目の 1920x1080・29.97 fps（縦横比を保ち、余りは黒い帯で埋めます）", report)
+
+    def test_回転の情報があれば見えている向きの解像度と回転を出す(self):
+        report = build_concat_compatibility_report([_make_media(rotation=90), _make_media(rotation=270)])
+        self.assertIn("video=h264, 1080x1920（回転 90 度）, 29.97", report)
+        self.assertIn("video=h264, 1080x1920（回転 270 度）, 29.97", report)
+        self.assertIn("互換なし", report)
+
+    def test_回転の情報が無ければ回転を書かない(self):
+        report = build_concat_compatibility_report([_make_media(), _make_media()])
+        self.assertIn("video=h264, 1920x1080, 29.97", report)
+        self.assertNotIn("回転", report)
 
 
 if __name__ == "__main__":

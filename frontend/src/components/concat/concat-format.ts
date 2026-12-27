@@ -7,14 +7,19 @@ const FIELD_LABELS = {
   has_video: "映像",
   video_codec: "映像コーデック",
   resolution: "解像度",
+  rotation: "回転",
   fps: "fps",
   has_audio: "音声",
   audio_codec: "音声コーデック",
 } as const satisfies Record<ConcatField, string>;
 
 // API は解像度を "1920x1080" で返す。画面では掛け算の記号にして読みやすくする。
-const valueText = (field: ConcatField, value: string) =>
-  field === "resolution" ? value.replace("x", "×") : value;
+function valueText(field: ConcatField, value: string): string {
+  if (field === "resolution") {
+    return value.replace("x", "×");
+  }
+  return field === "rotation" ? `${value} 度` : value;
+}
 
 export function describeFieldValue(field: ConcatField, value: string): string {
   return `${FIELD_LABELS[field]} ${valueText(field, value)}`;

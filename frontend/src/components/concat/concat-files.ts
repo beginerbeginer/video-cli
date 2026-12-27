@@ -2,6 +2,8 @@ import { arrayMove } from "@dnd-kit/sortable";
 
 import { formatDuration } from "@/lib/format-job";
 
+import { describeFieldValue } from "./concat-format";
+
 import type { ConcatField, ConcatFileItem } from "./concat-types";
 
 // 並べ替えられないときは元の配列をそのまま返す。親は「同じ参照なら変化なし」と分かり、無駄な再チェックを省ける。
@@ -68,6 +70,16 @@ function videoTags(
       mismatch: isMismatched("video_codec") || isMismatched("has_video"),
     },
     { key: "fps", label: `${video.fps} fps`, mismatch: isMismatched("fps") },
+    // 縦に見える動画の回転の情報は利用者が気にするものではないので、合わないときだけ出す。
+    ...(isMismatched("rotation")
+      ? [
+          {
+            key: "rotation",
+            label: describeFieldValue("rotation", video.rotation ?? "0"),
+            mismatch: true,
+          },
+        ]
+      : []),
   ];
 }
 

@@ -21,12 +21,13 @@ def _media(
     fps: float = 30.0,
     v_codec: str = "h264",
     a_codec: str = "aac",
+    rotation: int = 0,
 ) -> MediaInfo:
     return MediaInfo(
         path=path,
         duration_seconds=10.0,
         format_name=format_name,
-        video=VideoStreamInfo(codec_name=v_codec, width=width, height=height, fps=fps),
+        video=VideoStreamInfo(codec_name=v_codec, width=width, height=height, fps=fps, rotation=rotation),
         audio=AudioStreamInfo(codec_name=a_codec),
     )
 
@@ -109,6 +110,26 @@ class TestFindConcatDifferences(unittest.TestCase):
         self.assertTrue(are_concat_streams_compatible(medias))
         self.assertEqual(find_concat_differences(medias), [])
 
+    def test_縦と横の違いは利用者が見ている向きの解像度で出る(self):
+        # 帯の説明も画面は resolution の違いで出すので、回転の違いだけにせず解像度として出す。
+        differences = find_concat_differences([_media("phone.mp4", rotation=90), _media("wide.mp4")])
+
+        self.assertEqual(
+            differences,
+            [ConcatDifference(index=1, path="wide.mp4", field="resolution", value="1920x1080", expected="1080x1920")],
+        )
+
+    def test_見えている解像度が同じなら回転の違いとして出る(self):
+        cases = {
+            "90度と270度": (_media(rotation=90), _media(rotation=270), "270", "90"),
+            "0度と180度": (_media(), _media(rotation=180), "180", "0"),
+            "回転ありと中身が縦": (_media(rotation=90), _media(width=1080, height=1920), "0", "90"),
+        }
+        for name, (first, second, value, expected) in cases.items():
+            with self.subTest(name):
+                found = [(d.field, d.value, d.expected) for d in find_concat_differences([first, second])]
+                self.assertEqual(found, [("rotation", value, expected)])
+
     def test_違いが無いことと互換があることは一致する(self):
         cases = {
             "同じ": [_media(), _media()],
@@ -116,6 +137,12 @@ class TestFindConcatDifferences(unittest.TestCase):
             "音声なし": [_media(), replace(_media(), audio=None)],
             "両方音声なし": [replace(_media(), audio=None), replace(_media(), audio=None)],
             "コーデック不明": [_media(), _media(a_codec=None)],
+            "縦と横": [_media(rotation=90), _media()],
+            "縦どうし": [_media(rotation=90), _media(rotation=90)],
+            "90度と270度": [_media(rotation=90), _media(rotation=270)],
+            "0度と180度": [_media(), _media(rotation=180)],
+            "回転ありと中身が縦": [_media(rotation=90), _media(width=1080, height=1920)],
+            "正方形": [_media(width=720, height=720), _media(width=720, height=720, rotation=90)],
         }
         for name, medias in cases.items():
             with self.subTest(name):

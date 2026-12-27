@@ -1,9 +1,15 @@
 import { concatChecks, concatMedia } from "@/app/forms/fixtures/concat";
+import type { MediaInfo } from "@/lib/api-types";
 
 import { concatFieldLabel, toCompatibilityProps, toConcatFileItem } from "./concat-items";
 
 const PART1 = concatMedia.part1.path;
 const PHONE = concatMedia.phone.path;
+
+const rotatedPart1 = (rotation: number): MediaInfo => ({
+  ...concatMedia.part1,
+  video: { codec_name: "h264", width: 1920, height: 1080, fps: 29.97, rotation },
+});
 
 describe("toConcatFileItem", () => {
   it("メディア情報から、長さ・映像・音声を一覧の行の形にする", () => {
@@ -22,6 +28,23 @@ describe("toConcatFileItem", () => {
       video: { codec: "h264", resolution: "1920x1080", fps: "29.97" },
       audio: { codec: "aac" },
       mismatches: [],
+    });
+  });
+
+  it.each([
+    [90, "1080x1920"],
+    [180, "1920x1080"],
+    [270, "1080x1920"],
+  ])("回転 %i 度の動画は、見えている向きの解像度 %s と回転を持つ", (rotation, resolution) => {
+    // Arrange / Act
+    const item = toConcatFileItem({ id: "a", path: PART1 }, 0, rotatedPart1(rotation), undefined);
+
+    // Assert
+    expect(item.video).toStrictEqual({
+      codec: "h264",
+      resolution,
+      fps: "29.97",
+      rotation: String(rotation),
     });
   });
 
@@ -81,6 +104,14 @@ describe("toCompatibilityProps", () => {
       differences: [],
       removableToCopy: [],
     });
+  });
+
+  it("縦の動画どうしをコピーで結合できるときは、見えている向きの解像度を並べる", () => {
+    // Arrange / Act
+    const props = toCompatibilityProps(concatChecks.copy, [PART1, PART1], rotatedPart1(90));
+
+    // Assert
+    expect(props.alignedValues).toContainEqual({ field: "resolution", value: "1080x1920" });
   });
 
   it("再エンコードのときは、違い・そろえる先・外せばコピーになるファイルを camelCase にして渡す", () => {
