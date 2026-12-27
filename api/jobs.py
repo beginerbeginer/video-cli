@@ -38,7 +38,8 @@ class Job:
     id: str
     operation: str
     command: list[str]
-    output_file: Path
+    # 書き出す予定のファイル。終わったら、このジョブが実際に書いたものだけにする。
+    output_files: tuple[Path, ...]
     expected_duration: float | None
     status: str = QUEUED
     out_time_seconds: float = 0.0
@@ -50,6 +51,16 @@ class Job:
     events: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     open_command: Callable[[], AbstractContextManager[list[str]]] | None = None
 
+    # 出力を 1 つだけ見せるときのファイル。書いたものが分からないときは、予定の先頭を見せる。
+    planned_output_file: Path = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.planned_output_file = self.output_files[0]
+
+    @property
+    def output_file(self) -> Path:
+        return self.output_files[0] if self.output_files else self.planned_output_file
+
     def open_run_command(self) -> AbstractContextManager[list[str]]:
         return nullcontext(self.command) if self.open_command is None else self.open_command()
 
@@ -60,6 +71,7 @@ class Job:
             "status": self.status,
             "progress": self.progress(),
             "output_file": str(self.output_file) if self.output_present else None,
+            "output_files": [str(path) for path in self.output_files] if self.output_present else [],
             "error": self.error,
         }
 
@@ -74,12 +86,24 @@ def compute_percent(out_time_seconds: float, expected_duration: float | None) ->
     return round(min(100.0, max(0.0, out_time_seconds / expected_duration * 100)), 1)
 
 
-def _file_signature(path: Path) -> tuple[int, int, int] | None:
+FileSignature = tuple[int, int, int]
+
+
+def _file_signature(path: Path) -> FileSignature | None:
     try:
         st = os.stat(path)
     except OSError:
         return None
     return (st.st_ino, st.st_mtime_ns, st.st_size)
+
+
+def _written_since(before: dict[Path, FileSignature | None]) -> tuple[Path, ...]:
+    """before を記録したあとに書かれたファイル。元からあって、まだ書き換えていないものは含めない。"""
+    return tuple(
+        path
+        for path, signature in before.items()
+        if (after := _file_signature(path)) is not None and after != signature
+    )
 
 
 class JobManager:
@@ -94,7 +118,7 @@ class JobManager:
             id=uuid.uuid4().hex,
             operation=prepared.operation,
             command=prepared.command,
-            output_file=prepared.output_file,
+            output_files=prepared.output_files,
             expected_duration=prepared.expected_duration,
             percent=compute_percent(0.0, prepared.expected_duration),
             # Why not ここで一時ファイルを作る: 待ち行列のままキャンセルされると、消す機会が無い。
@@ -156,6 +180,9 @@ class JobManager:
         data: dict[str, Any] = {"status": status}
         if job.error is not None:
             data["error"] = job.error
+        # Why not GET だけで返す: 予定より少なくできることがあり、始めに GET した画面には予定の一覧が残る。
+        if status == SUCCEEDED:
+            data["output_files"] = [str(path) for path in job.output_files]
         self._emit(job, "status", data)
 
     def _work(self) -> None:
@@ -170,7 +197,7 @@ class JobManager:
             return True
 
     def _run(self, job: Job) -> None:
-        before = _file_signature(job.output_file)
+        before = {path: _file_signature(path) for path in job.output_files}
         if not self._start(job):
             return
         try:
@@ -184,12 +211,14 @@ class JobManager:
         except FfmpegCancelledError:
             self._finish_cancelled(job, before)
         except FfmpegExecutionError as exc:
-            self._finish_failed(job, {"message": str(exc), "detail": exc.detail})
+            self._finish_failed(job, before, {"message": str(exc), "detail": exc.detail})
         except Exception as exc:
             # Why not ワーカーごと落とす: 次のジョブが永遠に queued のままになる。
-            self._finish_failed(job, {"message": _UNEXPECTED_ERROR_MESSAGE, "detail": repr(exc)})
+            self._finish_failed(job, before, {"message": _UNEXPECTED_ERROR_MESSAGE, "detail": repr(exc)})
         else:
+            written = _written_since(before)
             with self._cond:
+                job.output_files = written
                 job.percent = 100.0
                 self._set_status(job, SUCCEEDED)
 
@@ -204,27 +233,27 @@ class JobManager:
         with self._cond:
             self._emit(job, "log", {"line": line})
 
-    def _finish_failed(self, job: Job, error: dict[str, str | None]) -> None:
+    def _finish_failed(self, job: Job, before: dict[Path, FileSignature | None], error: dict[str, str | None]) -> None:
+        written = _written_since(before)
         with self._cond:
+            job.output_files = written
             job.error = error
             self._set_status(job, FAILED)
 
-    def _finish_cancelled(self, job: Job, before: tuple[int, int, int] | None) -> None:
-        present = _settle_partial_output(job.output_file, before)
+    def _finish_cancelled(self, job: Job, before: dict[Path, FileSignature | None]) -> None:
+        remaining = _settle_partial_outputs(_written_since(before))
         with self._cond:
-            job.output_present = present
+            job.output_files = remaining
+            job.output_present = bool(remaining)
             self._set_status(job, CANCELLED)
 
 
-def _settle_partial_output(output_file: Path, before: tuple[int, int, int] | None) -> bool:
-    """キャンセル後の出力ファイルを片付け、このジョブが書いたファイルが残っているかを返す。"""
-    after = _file_signature(output_file)
-    if after is None:
-        return False
-    # ffmpeg が書き始める前に止まったなら、元からあったファイルは利用者のものなので触らない。
-    if after == before:
-        return False
+def _settle_partial_outputs(written: tuple[Path, ...]) -> tuple[Path, ...]:
+    """キャンセルしたジョブが書いたファイルを片付け、残したものを返す。"""
     if KEEP_PARTIAL_OUTPUT_ON_CANCEL:
-        return True
-    output_file.unlink(missing_ok=True)
-    return False
+        return written
+    # Why not 書きかけの 1 つだけを消す: 出力が複数のとき、書き終えた分だけが残ると、
+    # 途中で止めたことを忘れたあとに、全部そろった結果と取り違えやすい。
+    for path in written:
+        path.unlink(missing_ok=True)
+    return ()

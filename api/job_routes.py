@@ -25,6 +25,10 @@ class PreviewResponse(BaseModel):
     command: list[str]
     command_text: str
     output_exists: bool
+    # 実際にできるファイルの一覧。出力が 1 つの操作では 1 つ。
+    output_files: list[str]
+    # そのうち、すでにあるもの（上書きになるもの）。
+    existing_output_files: list[str]
 
 
 class JobRequest(BaseModel):
@@ -55,6 +59,8 @@ class JobView(BaseModel):
     status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
     progress: JobProgress
     output_file: str | None
+    # 終わる前は書き出す予定のファイル、終わったあとはこのジョブが書いたファイル。
+    output_files: list[str]
     error: JobError | None
 
 
@@ -64,6 +70,15 @@ def _errors(status_code: int, errors: list[dict[str, str | None]]) -> JSONRespon
 
 def _not_found(message: str) -> JSONResponse:
     return _errors(404, [{"field": None, "message": message}])
+
+
+def _output_exists_message(prepared: PreparedOperation) -> str:
+    if len(prepared.output_files) == 1:
+        return OUTPUT_EXISTS_MESSAGE
+    # 連番の名前は利用者が打ったものではないので、どれが重なるかを添える。
+    first, *others = prepared.existing_output_files
+    names = f"{first.name} ほか {len(others)} 個" if others else first.name
+    return f"出力ファイルがすでにあります（{names}）。上書きするか、別の名前にしてください。"
 
 
 def _job_manager(request: Request) -> JobManager:
@@ -93,7 +108,11 @@ def preview(operation: str, body: PreviewRequest):
     if isinstance(prepared, JSONResponse):
         return prepared
     return PreviewResponse(
-        command=prepared.command, command_text=prepared.command_text, output_exists=prepared.output_exists
+        command=prepared.command,
+        command_text=prepared.command_text,
+        output_exists=prepared.output_exists,
+        output_files=[str(path) for path in prepared.output_files],
+        existing_output_files=[str(path) for path in prepared.existing_output_files],
     )
 
 
@@ -111,7 +130,7 @@ def create_job(body: JobRequest, request: Request):
             [
                 {
                     "field": spec.output_field,
-                    "message": "出力ファイルがすでにあります。上書きするか、別の名前にしてください。",
+                    "message": _output_exists_message(prepared),
                 }
             ],
         )

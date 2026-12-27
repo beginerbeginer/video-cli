@@ -65,6 +65,8 @@ function previewResponse(parameters: Record<string, unknown>, doesOutputExist = 
     command: [],
     command_text: fakeCommandText(parameters),
     output_exists: doesOutputExist,
+    output_files: [String(parameters["output_file"])],
+    existing_output_files: doesOutputExist ? [String(parameters["output_file"])] : [],
   });
 }
 

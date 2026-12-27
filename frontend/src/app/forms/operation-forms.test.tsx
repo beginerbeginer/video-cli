@@ -26,6 +26,8 @@ function recordLastPreview() {
         command: [],
         command_text: fakeCommandText(body.params),
         output_exists: false,
+        output_files: [],
+        existing_output_files: [],
       });
     }),
   );

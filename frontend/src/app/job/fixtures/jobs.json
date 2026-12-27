@@ -5,6 +5,7 @@
     "status": "queued",
     "progress": { "percent": null, "out_time_seconds": 0, "speed": "" },
     "output_file": "/videos/out.mp4",
+    "output_files": ["/videos/out.mp4"],
     "error": null
   },
   "running": {
@@ -13,6 +14,7 @@
     "status": "running",
     "progress": { "percent": 20, "out_time_seconds": 12, "speed": "2.0x" },
     "output_file": "/videos/out.mp4",
+    "output_files": ["/videos/out.mp4"],
     "error": null
   },
   "succeeded": {
@@ -21,6 +23,7 @@
     "status": "succeeded",
     "progress": { "percent": 100, "out_time_seconds": 60, "speed": "2.0x" },
     "output_file": "/videos/out.mp4",
+    "output_files": ["/videos/out.mp4"],
     "error": null
   },
   "failed": {
@@ -29,6 +32,7 @@
     "status": "failed",
     "progress": { "percent": 10, "out_time_seconds": 6, "speed": "2.0x" },
     "output_file": "/videos/out.mp4",
+    "output_files": ["/videos/out.mp4"],
     "error": { "message": "ffmpeg の実行に失敗しました。", "detail": "終了コード: 1" }
   },
   "failedWithoutDetail": {
@@ -37,6 +41,7 @@
     "status": "failed",
     "progress": { "percent": null, "out_time_seconds": 0, "speed": "" },
     "output_file": "/videos/out.mp4",
+    "output_files": ["/videos/out.mp4"],
     "error": { "message": "ジョブの実行中に予期しないエラーが起きました。", "detail": null }
   },
   "cancelled": {
@@ -45,6 +50,7 @@
     "status": "cancelled",
     "progress": { "percent": 30, "out_time_seconds": 18, "speed": "2.0x" },
     "output_file": null,
+    "output_files": [],
     "error": null
   }
 }
