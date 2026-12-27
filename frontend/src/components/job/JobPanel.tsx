@@ -70,8 +70,11 @@ export function JobPanel({
               <span aria-hidden="true">→</span>
               <span className="truncate" title={outputFile}>
                 {fileName(outputFile)}
-                {outputCount > 1 && ` ほか ${String(outputCount - 1)} 個`}
               </span>
+              {/* 名前と同じ要素に入れると、名前が長いときに個数まで「…」で隠れる。 */}
+              {outputCount > 1 && (
+                <span className="shrink-0">{`ほか ${String(outputCount - 1)} 個`}</span>
+              )}
             </>
           )}
         </p>

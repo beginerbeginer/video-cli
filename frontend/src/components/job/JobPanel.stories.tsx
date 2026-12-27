@@ -165,7 +165,7 @@ export const SucceededWithManyOutputs: Story = {
   },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("trip-split_001.mp4 ほか 2 個")).toBeVisible();
+    await expect(canvas.getByText("ほか 2 個")).toBeVisible();
     const files = within(canvas.getByRole("group", { name: "できたファイル（3 個）" }));
     await expect(files.getByRole("radio", { name: "trip-split_001.mp4" })).toBeChecked();
 
