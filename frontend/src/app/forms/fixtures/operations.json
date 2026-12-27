@@ -139,5 +139,26 @@
       "output_file": "./output-fps.mp4"
     },
     "choices": {}
+  },
+  "split": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "mode": "count",
+      "length_raw": "60",
+      "count_raw": "2",
+      "output_file": "./output-split.mp4"
+    },
+    "choices": {
+      "mode": [
+        {
+          "value": "length",
+          "label": "長さで分ける"
+        },
+        {
+          "value": "count",
+          "label": "本数で分ける"
+        }
+      ]
+    }
   }
 }

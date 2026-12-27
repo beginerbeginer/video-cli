@@ -12,16 +12,25 @@ export type PreviewParameters = Readonly<Record<string, string | readonly string
 // 打ち終わったとみなすまでの時間。1 文字ごとに呼ぶと、打っている途中の値（"2." など）でエラーが出たり消えたりする。
 export const PREVIEW_DELAY_MS = 400;
 
+interface ReadyPreview {
+  status: "ready";
+  commandText: string;
+  doesOutputExist: boolean;
+  // 実際にできるファイルと、そのうちすでにあるもの。連番で書き出す操作では、出力ファイルの欄の名前と違う。
+  outputFiles: readonly string[];
+  existingOutputFiles: readonly string[];
+}
+
 export type PreviewState =
+  | ReadyPreview
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "ready"; commandText: string; doesOutputExist: boolean }
   | { status: "invalid"; errors: ApiFieldError[] }
   | { status: "failed"; message: string };
 
-type PreviewOutcome =
-  | { status: "ready"; commandText: string; doesOutputExist: boolean }
-  | { status: "invalid"; errors: ApiFieldError[] };
+export const PREVIEW_QUERY_KEY = ["preview"] as const;
+
+type PreviewOutcome = ReadyPreview | { status: "invalid"; errors: ApiFieldError[] };
 
 async function fetchPreview(
   operation: string,
@@ -36,6 +45,8 @@ async function fetchPreview(
       status: "ready",
       commandText: data.command_text,
       doesOutputExist: data.output_exists,
+      outputFiles: data.output_files,
+      existingOutputFiles: data.existing_output_files,
     };
   }
   const errors = parseFieldErrors(error);
@@ -66,7 +77,7 @@ export function useCommandPreview(
   );
   const isSettled = settledKey === key;
   const query = useQuery({
-    queryKey: ["preview", operation, settledKey],
+    queryKey: [...PREVIEW_QUERY_KEY, operation, settledKey],
     queryFn: () => fetchPreview(operation, settledParameters),
     enabled: isEnabled && isSettled,
     retry: false,

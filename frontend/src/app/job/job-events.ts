@@ -48,13 +48,23 @@ function toErrorInfo(error: unknown): JobErrorInfo | undefined {
   return typeof detail === "string" ? { message, detail } : { message };
 }
 
+function toPaths(value: unknown): string[] | undefined {
+  return Array.isArray(value) ? value.filter((item) => typeof item === "string") : undefined;
+}
+
 function toStatus(data: Json): JobEvent | undefined {
   const { status } = data;
   if (!isJobStatus(status)) {
     return undefined;
   }
   const error = toErrorInfo(data["error"]);
-  return error === undefined ? { type: "status", status } : { type: "status", status, error };
+  const outputFiles = toPaths(data["output_files"]);
+  return {
+    type: "status",
+    status,
+    ...(error !== undefined && { error }),
+    ...(outputFiles !== undefined && { outputFiles }),
+  };
 }
 
 const PARSERS: Record<string, (data: Json) => JobEvent | undefined> = {

@@ -70,6 +70,32 @@ function previewResponse(parameters: Record<string, unknown>, doesOutputExist = 
   });
 }
 
+const partOf = (n: number) => `/home/user/videos/旅行_2026-split_00${String(n)}.mp4`;
+
+async function changeCount(count: string) {
+  const field = screen.getByRole("spinbutton", { name: "本数" });
+  await userEvent.clear(field);
+  await userEvent.type(field, count);
+}
+
+// 本数と同じ数のファイルができ、existing の番号のファイルがすでにある、という API の応答。
+function respondSplit(existing: (count: number) => number[]) {
+  server.use(
+    http.post("/api/operations/:operation/preview", async ({ request }) => {
+      const { params } = (await request.json()) as Schemas["PreviewRequest"];
+      const count = Number(params["count_raw"]);
+      const existingFiles = existing(count).map((n) => partOf(n));
+      return HttpResponse.json<Schemas["PreviewResponse"]>({
+        command: [],
+        command_text: fakeCommandText(params),
+        output_exists: existingFiles.length > 0,
+        output_files: Array.from({ length: count }, (_, index) => partOf(index + 1)),
+        existing_output_files: existingFiles,
+      });
+    }),
+  );
+}
+
 describe("OperationForm", () => {
   beforeEach(() => {
     localStorage.setItem(LAST_FOLDER_KEY, "/home/user/videos");
@@ -350,5 +376,92 @@ describe("OperationForm", () => {
     // Assert
     expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveValue(VIDEO);
     expect(outputBox()).toHaveValue(SUGGESTED_OUTPUT);
+  });
+
+  describe("出力が複数になる操作", () => {
+    const splitForm = {
+      operation: operationSummaryOf("split", "動画を分割する"),
+      definition: operationForms.split,
+      initialInputFile: VIDEO,
+    };
+
+    it("できるファイルの数と名前の範囲を、実行の前に出す", async () => {
+      // Arrange
+      respondSplit(() => []);
+      renderForm(splitForm);
+
+      // Act
+      await changeCount("4");
+
+      // Assert
+      expect(
+        await screen.findByText(
+          "4 個のファイルができます（旅行_2026-split_001.mp4 〜 旅行_2026-split_004.mp4）。",
+        ),
+      ).toBeInTheDocument();
+      expect(runButton()).toBeEnabled();
+    });
+
+    it("重なるファイルを示し、上書きを選ぶまで実行できない", async () => {
+      // Arrange
+      respondSplit(() => [2]);
+      const { onStart } = renderForm(splitForm);
+      const warning = within(
+        await screen.findByRole("region", { name: "出力ファイルがすでにあります" }),
+      );
+      expect(warning.getByText(partOf(2))).toBeInTheDocument();
+      expect(runButton()).toBeDisabled();
+
+      // Act
+      await userEvent.click(warning.getByRole("button", { name: "上書きする" }));
+      await userEvent.click(runButton());
+
+      // Assert
+      expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ overwrite: true }));
+    });
+
+    it("上書きを選んだあとで重なるファイルが増えたら、選び直してもらう", async () => {
+      // Arrange
+      respondSplit((count) => [1, 2, 3].slice(0, count));
+      renderForm(splitForm);
+      await userEvent.click(await screen.findByRole("button", { name: "上書きする" }));
+      expect(runButton()).toBeEnabled();
+
+      // Act
+      await changeCount("3");
+
+      // Assert
+      expect(
+        await screen.findByRole("region", { name: "出力ファイルがすでにあります（3 個）" }),
+      ).toBeInTheDocument();
+      expect(runButton()).toBeDisabled();
+    });
+  });
+
+  it("確かめたあとにファイルができて 409 になったら、警告を出し直し、上書きを選べば実行できる", async () => {
+    // Arrange: 1 回目の preview のあとで、同じ名前のファイルができる。
+    let isCreated = false;
+    recordPreviews((parameters) => previewResponse(parameters, isCreated));
+    const message = "出力ファイルがすでにあります。上書きするか、別の名前にしてください。";
+    const onStart = vi.fn<OperationFormProps["onStart"]>(({ overwrite }) =>
+      Promise.resolve(
+        overwrite
+          ? { ok: true, jobId: "job-1" }
+          : { ok: false, errors: [{ field: "output_file", message }] },
+      ),
+    );
+    renderForm({ onStart, initialInputFile: VIDEO });
+    await waitFor(() => {
+      expect(runButton()).toBeEnabled();
+    });
+    isCreated = true;
+    await userEvent.click(runButton());
+
+    // Act
+    await userEvent.click(await screen.findByRole("button", { name: "上書きする" }));
+    await userEvent.click(runButton());
+
+    // Assert
+    expect(onStart).toHaveBeenLastCalledWith(expect.objectContaining({ overwrite: true }));
   });
 });

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -121,4 +121,82 @@ test("範囲外の値を入れると、その項目の横にエラーが出る",
   await expect(end).toHaveAttribute("aria-invalid", "true");
   await expect(end).toHaveAccessibleDescription(/動画の長さ（00:00:10）を超えています/);
   await expect(page.getByRole("button", { name: "実行する" })).toBeDisabled();
+});
+
+// 決まった名前で始まるファイルだけを、名前の順に返す。
+const filesNamed = (prefix: string) =>
+  readdirSync(workDirectory)
+    .filter((name) => name.startsWith(prefix))
+    .toSorted((a, b) => a.localeCompare(b));
+
+test("本数で分割し、できたファイルを選んで次の入力にできる", async ({ page }) => {
+  await openOperation(page, /動画を分割する/);
+  await chooseInputFile(page, "short.mp4");
+  await page
+    .getByRole("textbox", { name: "出力ファイル" })
+    .fill(path.join(workDirectory, "count.mp4"));
+  await page.getByRole("spinbutton", { name: "本数" }).fill("3");
+  await expect(page.getByText(/3 個のファイルができます/)).toBeVisible();
+
+  await page.getByRole("button", { name: "実行する" }).click();
+  const files = page.getByRole("group", { name: "できたファイル（3 個）" });
+  await expect(files).toBeVisible({ timeout: 60_000 });
+  expect(filesNamed("count_")).toStrictEqual(["count_001.mp4", "count_002.mp4", "count_003.mp4"]);
+
+  await files.getByRole("radio", { name: "count_002.mp4" }).check();
+  await page.getByRole("button", { name: "この出力で続ける" }).click();
+  await expect(page.getByRole("textbox", { name: "入力ファイル" })).toHaveValue(
+    path.join(workDirectory, "count_002.mp4"),
+  );
+});
+
+test("長さで分割するとき、連番のファイルが 1 つでもあれば上書きを確かめる", async ({ page }) => {
+  // 10 秒を 4 秒ごとに分けると 3 本。そのうち 2 本目だけが、すでにある。
+  const existing = path.join(workDirectory, "length_002.mp4");
+  writeFileSync(existing, "old");
+  await openOperation(page, /動画を分割する/);
+  await chooseInputFile(page, "short.mp4");
+  await page
+    .getByRole("textbox", { name: "出力ファイル" })
+    .fill(path.join(workDirectory, "length.mp4"));
+  await page.getByRole("radio", { name: "長さで分ける" }).check({ force: true });
+  await page.getByRole("textbox", { name: "1 本の長さ" }).fill("4");
+
+  const warning = page.getByRole("region", { name: "出力ファイルがすでにあります" });
+  await expect(warning).toContainText(existing);
+  const run = page.getByRole("button", { name: "実行する" });
+  await expect(run).toBeDisabled();
+  await warning.getByRole("button", { name: "上書きする" }).click();
+  await run.click();
+
+  await expect(page.getByRole("group", { name: "できたファイル（3 個）" })).toBeVisible({
+    timeout: 60_000,
+  });
+  expect(readFileSync(existing).length).toBeGreaterThan(1000);
+});
+
+test("分割を途中でキャンセルすると、書いたファイルが全部消え、ほかのファイルは残る", async ({
+  page,
+}) => {
+  const other = path.join(workDirectory, "cancel_note.txt");
+  writeFileSync(other, "other");
+  await openOperation(page, /動画を分割する/);
+  await chooseInputFile(page, "long.mp4");
+  await page
+    .getByRole("textbox", { name: "出力ファイル" })
+    .fill(path.join(workDirectory, "cancel.mp4"));
+  await page.getByRole("spinbutton", { name: "本数" }).fill("30");
+  await expect(page.getByText(/30 個のファイルができます/)).toBeVisible();
+
+  await page.getByRole("button", { name: "実行する" }).click();
+  // 2 本目を書き始めてから止め、書き終えたファイルも消えることを確かめる。
+  await expect
+    .poll(() => filesNamed("cancel_0").length, { intervals: [50], timeout: 30_000 })
+    .toBeGreaterThan(1);
+  await page.getByRole("button", { name: "キャンセル" }).click();
+
+  await expect(page.getByRole("region", { name: "実行状況" })).toContainText("キャンセルしました", {
+    timeout: 30_000,
+  });
+  expect(filesNamed("cancel")).toStrictEqual(["cancel_note.txt"]);
 });
