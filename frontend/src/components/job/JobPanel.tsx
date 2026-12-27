@@ -5,6 +5,7 @@ import { estimateRemainingSeconds, fileName, formatBytes, formatDuration } from 
 import { cn } from "@/lib/utils";
 
 import { JobStatusBadge } from "./JobStatusBadge";
+import { OutputFileList } from "./OutputFileList";
 
 import type { JobPanelState } from "./job-types";
 import type { ReactNode } from "react";
@@ -13,6 +14,8 @@ export interface JobPanelProps {
   operation: string;
   operationLabel: string;
   outputFile: string;
+  // 出力の個数。複数のときは、見出しに「ほか N 個」を添える。
+  outputCount?: number;
   state: JobPanelState;
   onCancel: () => void;
   onCopyPath: (path: string) => void;
@@ -22,7 +25,10 @@ export interface JobPanelProps {
   onRetry: () => void;
 }
 
-type Handlers = Omit<JobPanelProps, "operation" | "operationLabel" | "outputFile" | "state">;
+type Handlers = Omit<
+  JobPanelProps,
+  "operation" | "operationLabel" | "outputFile" | "outputCount" | "state"
+>;
 type StateOf<S extends JobPanelState["status"]> = Extract<JobPanelState, { status: S }>;
 
 /**
@@ -32,6 +38,7 @@ export function JobPanel({
   operation,
   operationLabel,
   outputFile,
+  outputCount = 1,
   state,
   ...handlers
 }: JobPanelProps) {
@@ -63,6 +70,7 @@ export function JobPanel({
               <span aria-hidden="true">→</span>
               <span className="truncate" title={outputFile}>
                 {fileName(outputFile)}
+                {outputCount > 1 && ` ほか ${String(outputCount - 1)} 個`}
               </span>
             </>
           )}
@@ -192,6 +200,10 @@ function RunningBody({ state, onCancel }: { state: StateOf<"running">; onCancel:
 }
 
 function SucceededBody({ state, handlers }: { state: StateOf<"succeeded">; handlers: Handlers }) {
+  const { outputFiles } = state;
+  const [selectedFile, setSelectedFile] = useState(state.outputFile);
+  // 出力が 1 つのときは、選ぶものが無いので state の値をそのまま使う。
+  const target = outputFiles === undefined ? state.outputFile : selectedFile;
   const items: (readonly [string, string])[] = [];
   if (state.durationSeconds !== undefined)
     items.push(["長さ", formatDuration(state.durationSeconds)]);
@@ -199,20 +211,23 @@ function SucceededBody({ state, handlers }: { state: StateOf<"succeeded">; handl
   items.push(["かかった時間", formatDuration(state.elapsedSeconds)]);
   return (
     <>
-      <p className="font-mono text-sm break-all">{state.outputFile}</p>
+      {outputFiles !== undefined && (
+        <OutputFileList files={outputFiles} selected={target} onSelect={setSelectedFile} />
+      )}
+      <p className="font-mono text-sm break-all">{target}</p>
       <Stats items={items} />
       <Actions>
         <Button
           variant="outline"
           onClick={() => {
-            handlers.onCopyPath(state.outputFile);
+            handlers.onCopyPath(target);
           }}
         >
           パスをコピー
         </Button>
         <Button
           onClick={() => {
-            handlers.onContinueWith(state.outputFile);
+            handlers.onContinueWith(target);
           }}
         >
           この出力で続ける

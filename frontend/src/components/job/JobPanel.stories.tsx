@@ -143,6 +143,41 @@ export const Succeeded: Story = {
   },
 };
 
+const SPLIT_OUTPUTS = [
+  "/home/user/videos/trip-split_001.mp4",
+  "/home/user/videos/trip-split_002.mp4",
+  "/home/user/videos/trip-split_003.mp4",
+];
+
+export const SucceededWithManyOutputs: Story = {
+  name: "完了（出力が複数）",
+  args: {
+    operation: "split",
+    operationLabel: "動画を分割する",
+    outputFile: "/home/user/videos/trip-split_001.mp4",
+    outputCount: 3,
+    state: {
+      status: "succeeded",
+      outputFile: "/home/user/videos/trip-split_001.mp4",
+      outputFiles: SPLIT_OUTPUTS,
+      elapsedSeconds: 12,
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("trip-split_001.mp4 ほか 2 個")).toBeVisible();
+    const files = within(canvas.getByRole("group", { name: "できたファイル（3 個）" }));
+    await expect(files.getByRole("radio", { name: "trip-split_001.mp4" })).toBeChecked();
+
+    // コピーと「続ける」は、選んだファイルに効く。
+    await userEvent.click(files.getByRole("radio", { name: "trip-split_002.mp4" }));
+    await userEvent.click(canvas.getByRole("button", { name: "パスをコピー" }));
+    await expect(args.onCopyPath).toHaveBeenCalledWith(SPLIT_OUTPUTS[1]);
+    await userEvent.click(canvas.getByRole("button", { name: "この出力で続ける" }));
+    await expect(args.onContinueWith).toHaveBeenCalledWith(SPLIT_OUTPUTS[1]);
+  },
+};
+
 const FAILED_DETAIL = [
   "[mp4 @ 0x5581] Could not find tag for codec pcm_s16le in stream #1",
   "Could not write header (incorrect codec parameters ?): Invalid argument",
