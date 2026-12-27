@@ -22,8 +22,11 @@ function textOrUnknown(value: string | null | undefined): string {
   return value ?? "不明";
 }
 
-function resolutionText(video: NonNullable<MediaInfo["video"]>): string {
-  return `${String(video.width)}x${String(video.height)}`;
+// API の解像度（domain/media_info.py の display_size）と同じく、回転の情報どおりに回したあとの大きさにする。
+// 回す前の値を出すと、互換性の結果の「360×640」と行のタグの「640×360」のように、同じ動画が違って見える。
+function resolutionText({ width, height, rotation }: NonNullable<MediaInfo["video"]>): string {
+  const isSideways = rotation === 90 || rotation === 270;
+  return isSideways ? `${String(height)}x${String(width)}` : `${String(width)}x${String(height)}`;
 }
 
 function mismatchesAt(check: ConcatCheckResponse | undefined, index: number): ConcatField[] {
@@ -56,6 +59,7 @@ export function toConcatFileItem(
         codec: textOrUnknown(video.codec_name),
         resolution: resolutionText(video),
         fps: fpsText(video.fps),
+        ...(video.rotation !== 0 && { rotation: String(video.rotation) }),
       },
     }),
     ...(audio !== null && { audio: { codec: textOrUnknown(audio.codec_name) } }),

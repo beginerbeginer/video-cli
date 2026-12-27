@@ -418,6 +418,23 @@ class TestConcatCheck(_ConcatApiTestCase):
             body["target"], {"video_codec": "h264", "resolution": "1920x1080", "fps": "30", "audio_codec": "aac"}
         )
 
+    def test_回転だけが違えばreencodeになり違いが返る(self):
+        # Arrange
+        upside_down = _ffprobe_output()
+        upside_down["streams"][0]["side_data_list"] = [{"rotation": 180}]
+        self.probes["b.mp4"] = upside_down
+
+        # Act
+        body = self.check([str(p) for p in self.inputs]).json()
+
+        # Assert
+        self.assertEqual(body["strategy"], "reencode")
+        self.assertEqual(
+            body["differences"],
+            [{"index": 1, "path": str(self.inputs[1]), "field": "rotation", "value": "180", "expected": "0"}],
+        )
+        self.assertEqual(body["removable_to_copy"], [1])
+
     def test_音声が無いファイルがあるとhas_audioの違いが出る(self):
         # Arrange
         self.probes["c.mp4"] = _ffprobe_output(audio=False)
