@@ -2,6 +2,7 @@ import unittest
 from collections.abc import Sequence
 from unittest.mock import Mock
 
+from domain import operations
 from main import build_operation_handlers, dispatch_operation
 
 
@@ -56,6 +57,9 @@ class TestBuildOperationHandlers(unittest.TestCase):
         handlers = build_operation_handlers(stub)
         self.assertIn("trim", handlers)
         self.assertIn("fps", handlers)
+
+    def test_メニューに出す操作はすべて処理につながっている(self):
+        self.assertEqual(set(build_operation_handlers(Mock())), set(operations.OPERATION_LABELS))
 
 
 if __name__ == "__main__":

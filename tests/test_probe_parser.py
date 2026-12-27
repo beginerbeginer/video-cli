@@ -4,6 +4,7 @@ from ffmpeg.probe_parser import (
     build_media_info,
     extract_audio_info,
     extract_duration,
+    extract_video_end,
     extract_video_info,
     find_stream,
     parse_fps,
@@ -109,6 +110,23 @@ class TestExtractDuration(unittest.TestCase):
         self.assertIsNone(extract_duration({}))
 
 
+class TestExtractVideoEnd(unittest.TestCase):
+    def test_映像の始まりと長さから終わりの時刻を出す(self):
+        stream = _video_stream(start_time="3.000000", duration="20.000000")
+
+        self.assertEqual(extract_video_end(stream, {"start_time": "1.000000"}), 22.0)
+
+    def test_mkvはtagsのDURATIONを読む(self):
+        stream = _video_stream(start_time="0.023000", tags={"DURATION": "01:00:20.523000000"})
+
+        self.assertAlmostEqual(extract_video_end(stream, {"start_time": "0.000000"}), 3620.523)
+
+    def test_映像が無いか長さが分からなければNone(self):
+        for stream in (None, _video_stream(), _video_stream(tags={"DURATION": "abc"})):
+            with self.subTest(stream=stream):
+                self.assertIsNone(extract_video_end(stream, {}))
+
+
 class TestSplitFfprobeOutput(unittest.TestCase):
     def test_split_output(self):
         data = {"format": {"duration": "120.5"}, "streams": [{"codec_type": "video"}]}
@@ -128,6 +146,7 @@ class TestBuildMediaInfo(unittest.TestCase):
                     "width": 1920,
                     "height": 1080,
                     "avg_frame_rate": "30/1",
+                    "duration": "119.0",
                 },
                 {
                     "codec_type": "audio",
@@ -139,6 +158,7 @@ class TestBuildMediaInfo(unittest.TestCase):
         self.assertEqual(media.path, "test.mp4")
         self.assertEqual(media.format_name, "mov,mp4")
         self.assertAlmostEqual(media.duration_seconds, 120.5)
+        self.assertAlmostEqual(media.video_end_seconds, 119.0)
         self.assertEqual(media.video.codec_name, "h264")
         self.assertEqual(media.audio.codec_name, "aac")
 

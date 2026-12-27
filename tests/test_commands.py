@@ -16,6 +16,7 @@ from ffmpeg.commands import (
     build_resize_command,
     build_rotate_command,
     build_speed_command,
+    build_split_command,
     build_thumbnail_command,
     build_trim_command,
     build_volume_command,
@@ -585,6 +586,30 @@ class TestBuildFpsCommand(unittest.TestCase):
         command = build_fps_command("in.webm", "out.mkv", fps=30.0)
         ca_idx = command.index("-c:a")
         self.assertEqual(command[ca_idx + 1], "copy")
+
+
+class TestBuildSplitCommand(unittest.TestCase):
+    def test_区切りにキーフレームを入れて再エンコードし連番のファイルに書き出す(self):
+        command = build_split_command("in.mp4", "/videos/out.mp4", boundaries=(6.0, 12.0, 18.0))
+
+        self.assertEqual(
+            command,
+            ["ffmpeg", "-y", "-i", "in.mp4", "-c:v", "libx264", "-c:a", "aac"]
+            + ["-force_key_frames", "6,12,18", "-f", "segment", "-segment_times", "6,12,18"]
+            + ["-segment_time_delta", "0.01", "-reset_timestamps", "1", "-segment_start_number", "1"]
+            + ["/videos/out_%03d.mp4"],
+        )
+
+    def test_端数のある区切りはマイクロ秒まで渡す(self):
+        command = build_split_command("in.mp4", "out.mp4", boundaries=(6.666666, 13.333333))
+
+        self.assertEqual(command[command.index("-segment_times") + 1], "6.666666,13.333333")
+
+    def test_名前やフォルダのパーセントは連番の指定と読まれないよう2つにする(self):
+        command = build_split_command("50%.mp4", "/a%d/50%.mp4", boundaries=(5.0,))
+
+        self.assertEqual(command[-1], "/a%%d/50%%_%03d.mp4")
+        self.assertEqual(command[command.index("-i") + 1], "50%.mp4")
 
 
 if __name__ == "__main__":

@@ -941,6 +941,17 @@
                 "type": "null"
               }
             ]
+          },
+          "video_end_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video End Seconds"
           }
         },
         "type": "object",

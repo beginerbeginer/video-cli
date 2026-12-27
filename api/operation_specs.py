@@ -22,6 +22,7 @@ from domain import operations
 from shared.errors import ValidationError
 from usecases.concat_flow import ConcatForm, validate_concat_form
 from usecases.trim_flow import TrimForm, build_trim_command_from_form, parse_trim_range, validate_trim_form
+from validation.file_validators import is_same_entity
 
 
 class ParamsError(Exception):
@@ -147,20 +148,10 @@ def _input_paths(spec: OperationSpec, form: Any) -> Iterator[Path]:
             yield Path(item)
 
 
-def _is_same_entity(a: Path, b: Path) -> bool:
-    # Why not resolve の比較だけ: ハードリンクは別のパスでも同じ実体なので、samefile でも確かめる。
-    if a.resolve() == b.resolve():
-        return True
-    try:
-        return os.path.samefile(a, b)
-    except OSError:
-        return False
-
-
 def _reject_output_same_as_input(spec: OperationSpec, form: Any) -> None:
     output = Path(getattr(form, spec.output_field))
     for input_path in _input_paths(spec, form):
-        if _is_same_entity(input_path, output):
+        if is_same_entity(input_path, output):
             raise ValidationError(
                 "出力ファイルに入力ファイルと同じものは指定できません。元の動画が壊れるためです。",
                 field=spec.output_field,

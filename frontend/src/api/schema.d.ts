@@ -380,6 +380,8 @@ export interface components {
             format_name: string | null;
             video: components["schemas"]["VideoStreamInfo"] | null;
             audio: components["schemas"]["AudioStreamInfo"] | null;
+            /** Video End Seconds */
+            video_end_seconds?: number | null;
         };
         /** OperationGroup */
         OperationGroup: {

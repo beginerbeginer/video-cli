@@ -32,3 +32,6 @@ class MediaInfo:
     format_name: str | None
     video: VideoStreamInfo | None
     audio: AudioStreamInfo | None
+    # 映像が終わる時刻（動画の先頭からの秒）。音声のほうが長い動画では duration_seconds より短い。
+    # Why not duration_seconds をこの値にする: 画面と CLI は、音声も含めたファイル全体の長さを出している。
+    video_end_seconds: float | None = None
