@@ -1,5 +1,7 @@
+import re
 import tempfile
 import unittest
+from html import unescape
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -7,6 +9,17 @@ from fastapi.testclient import TestClient
 from api.app import create_app
 
 INDEX_HTML = "<!doctype html><title>video-cli</title><div id=root></div>"
+README = Path(__file__).resolve().parent.parent / "README.md"
+
+
+def _guide_commands(html: str) -> list[str]:
+    return [unescape(command) for command in re.findall(r"<code>(.*?)</code>", html)]
+
+
+def _readme_commands() -> set[str]:
+    # Why not README 全体への部分一致: 文中の説明や、長いコマンドの一部に当たっても通ってしまう。
+    blocks = re.findall(r"```bash\n(.*?)```", README.read_text(encoding="utf-8"), re.DOTALL)
+    return {line.strip() for block in blocks for line in block.splitlines() if line.strip()}
 
 
 def _client(frontend_dist: Path) -> TestClient:
@@ -105,13 +118,24 @@ class TestFrontendNotBuilt(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.client = _client(Path(tmp.name) / "dist")
 
-    def test_distが無いとルートでビルドの方法を案内する(self):
+    def test_distが無いとルートで依存の導入とビルドと起動を順に案内する(self):
         # Act
         res = self.client.get("/")
 
         # Assert
         self.assertEqual(res.status_code, 200)
-        self.assertIn("cd frontend &amp;&amp; npm run build", res.text)
+        self.assertEqual(
+            _guide_commands(res.text),
+            ["npm --prefix frontend ci", "npm --prefix frontend run build", "uv run video-gui"],
+        )
+
+    def test_案内のコマンドはどれもREADMEのコマンドにある(self):
+        # Act
+        commands = _guide_commands(self.client.get("/").text)
+
+        # Assert
+        self.assertTrue(commands)
+        self.assertEqual([c for c in commands if c not in _readme_commands()], [])
 
     def test_distが無くてもapi_healthは返る(self):
         # Act

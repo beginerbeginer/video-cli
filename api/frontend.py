@@ -7,7 +7,9 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from starlette.exceptions import HTTPException
 
 DEFAULT_FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
-BUILD_COMMAND = "cd frontend && npm run build"
+INSTALL_COMMAND = "npm --prefix frontend ci"
+BUILD_COMMAND = "npm --prefix frontend run build"
+START_COMMAND = "uv run video-gui"
 API_PREFIX = "/api"
 
 NOT_BUILT_HTML = f"""<!doctype html>
@@ -15,8 +17,12 @@ NOT_BUILT_HTML = f"""<!doctype html>
 <head><meta charset="utf-8"><title>video-cli</title></head>
 <body>
 <h1>画面がまだビルドされていません</h1>
-<p>リポジトリの直下で <code>{escape(BUILD_COMMAND)}</code> を実行してから、
-<code>uv run video-gui</code> を起動し直してください。</p>
+<p>起動中の video-gui を Ctrl+C で止めてから、リポジトリの直下で上から順に実行してください。</p>
+<ol>
+<li>画面の依存を入れる（初回だけ）: <code>{escape(INSTALL_COMMAND)}</code></li>
+<li>画面をビルドする: <code>{escape(BUILD_COMMAND)}</code></li>
+<li>起動する: <code>{escape(START_COMMAND)}</code></li>
+</ol>
 </body>
 </html>
 """
