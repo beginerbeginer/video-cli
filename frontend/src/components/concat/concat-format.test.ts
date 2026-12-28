@@ -7,6 +7,7 @@ describe("describeFieldValue", () => {
     ["video_codec", "h264", "映像コーデック h264"],
     ["audio_codec", "aac", "音声コーデック aac"],
     ["container", "mov,mp4,m4a,3gp,3g2,mj2", "コンテナ mov,mp4,m4a,3gp,3g2,mj2"],
+    ["rotation", "90", "回転 90 度"],
     ["has_video", "あり", "映像 あり"],
     ["has_audio", "なし", "音声 なし"],
   ] as const)("%s の %s は「%s」と出す", (field, value, expected) => {
@@ -25,6 +26,18 @@ describe("describeDifference", () => {
     });
 
     expect(text).toBe("2 本目 phone.mov: 解像度が 1280×720（1 本目は 1920×1080）");
+  });
+
+  it("回転の違いは角度で伝える", () => {
+    const text = describeDifference({
+      index: 1,
+      path: "/videos/phone.mov",
+      field: "rotation",
+      value: "270",
+      expected: "90",
+    });
+
+    expect(text).toBe("2 本目 phone.mov: 回転が 270 度（1 本目は 90 度）");
   });
 });
 

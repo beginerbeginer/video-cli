@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from ffmpeg.probe_parser import extract_rotation
 from tests.form_test_support import make_ui
 from usecases.concat_flow import ConcatForm, run_concat_iteration
 
@@ -65,6 +66,27 @@ def left_edge_brightness(path: str, at_seconds: float) -> int:
         check=True,
     )
     return max(result.stdout)
+
+
+def gray_frame(path: str, at_seconds: float, size: tuple[int, int]) -> bytes:
+    """指定の時刻のフレームを、利用者が見る向き（回転の情報どおり）で size に収めた白黒の画素にする。"""
+    width, height = size
+    # Why not format=gray を最後だけに書く: 帯の黒まで白黒の値域で塗られ、同じ黒が 0 と 16 にずれる。
+    scale = f"scale={width}:{height}:force_original_aspect_ratio=decrease"
+    pad = f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
+    result = subprocess.run(
+        ["ffmpeg", "-v", "error", "-ss", str(at_seconds), "-i", path, "-frames:v", "1"]
+        + ["-vf", f"{scale},format=yuv420p,{pad},format=gray", "-f", "rawvideo", "-"],
+        capture_output=True,
+        check=True,
+    )
+    return result.stdout
+
+
+def frame_difference(a: bytes, b: bytes) -> float:
+    """画素の差の平均（0〜255）。同じ絵なら圧縮の誤差だけなので小さく、向きが違えば大きい。"""
+    assert len(a) == len(b) > 0
+    return sum(abs(x - y) for x, y in zip(a, b, strict=True)) / len(a)
 
 
 def concat_with_cli_flow(input_files: list[str], output_file: str) -> None:
@@ -168,6 +190,64 @@ class TestConcatReencodeRotatedWithFfmpeg(unittest.TestCase):
         concat_with_cli_flow([first, second], self.output)
 
         self.assert_output((360, 640), 9.0)
+
+
+@unittest.skipUnless(HAS_FFMPEG or REQUIRE_FFMPEG, "ffmpeg と ffprobe が無い環境では動かさない")
+class TestConcatRotationOnlyDifferenceWithFfmpeg(unittest.TestCase):
+    """回転の情報だけが違う動画を結合しても、どの動画も正しい向きで表示される（issue #170）。
+
+    Why not 幅と高さだけを確かめる: 横倒しでも幅と高さは合うことがある。フレームの絵を入力と比べる。
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.output = str(self.root / "out.mp4")
+        self.wide = make_clip(self.root / "a30.mp4", seconds=2, size="640x360", rate=30)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def rotated(self, degrees: int) -> str:
+        return with_display_rotation(self.wide, self.root / f"rotated{degrees}.mp4", degrees)
+
+    def assert_each_shown_upright(self, inputs: list[str], size: tuple[int, int]):
+        for index, path in enumerate(inputs):
+            with self.subTest(入力=index + 1):
+                shown = gray_frame(self.output, index * 2 + 1.0, size)
+                self.assertLess(frame_difference(shown, gray_frame(path, 1.0, size)), 10)
+
+    def assert_reencoded(self, size: tuple[int, int]):
+        # 再エンコードした出力は、中身がもう正しい向きなので、回転の情報を持たない。
+        video = probe_streams(self.output)["video"]
+        self.assertEqual((video["width"], video["height"]), size)
+        self.assertEqual(extract_rotation(video), 0)
+
+    def test_回転だけが違えば再エンコードしてどれも正しい向きになる(self):
+        phone, reverse_phone, upside_down = self.rotated(90), self.rotated(270), self.rotated(180)
+        cases = {
+            "縦と横": ([phone, self.wide], (360, 640)),
+            "横と縦": ([self.wide, phone], (640, 360)),
+            "90度と270度": ([phone, reverse_phone], (360, 640)),
+            "0度と180度": ([self.wide, upside_down], (640, 360)),
+        }
+        for name, (inputs, size) in cases.items():
+            with self.subTest(name):
+                concat_with_cli_flow(inputs, self.output)
+
+                self.assert_reencoded(size)
+                self.assert_each_shown_upright(inputs, size)
+
+    def test_回転が同じ縦の動画どうしはコピーのまま正しい向きになる(self):
+        phone = self.rotated(90)
+
+        concat_with_cli_flow([phone, phone], self.output)
+
+        video = probe_streams(self.output)["video"]
+        # コピーなので、中身は横のままで、回転の情報も残る。
+        self.assertEqual((video["width"], video["height"]), (640, 360))
+        self.assertEqual(extract_rotation(video), 90)
+        self.assert_each_shown_upright([phone, phone], (360, 640))
 
 
 if __name__ == "__main__":

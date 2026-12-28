@@ -9,6 +9,8 @@ class VideoSignature:
     width: int | None
     height: int | None
     fps: float | None
+    # コピーの結合は 1 本目の回転の情報を全体に付けるので、違うままつなぐと 2 本目以降が横倒しになる。
+    rotation: int
 
     @classmethod
     def from_video(cls, video: VideoStreamInfo | None) -> "VideoSignature | None":
@@ -19,6 +21,7 @@ class VideoSignature:
             width=video.width,
             height=video.height,
             fps=round(video.fps or 0.0, 3),
+            rotation=video.rotation,
         )
 
 

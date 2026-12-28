@@ -120,4 +120,22 @@ describe("buildFileTags", () => {
 
     expect(tags.at(-1)).toStrictEqual({ key: "container", label: "matroska,webm", mismatch: true });
   });
+
+  it.each([
+    ["270", "回転 270 度"],
+    [undefined, "回転 0 度"],
+  ])("回転（%s）が合わないときだけ、回転のタグを足す", (rotation, label) => {
+    const video = {
+      codec: "h264",
+      resolution: "1920x1080",
+      fps: "29.97",
+      ...(rotation !== undefined && { rotation }),
+    };
+
+    const matched = buildFileTags(file("a", { video }));
+    const mismatched = buildFileTags(file("a", { video, mismatches: ["rotation"] }));
+
+    expect(matched.map((tag) => tag.key)).not.toContain("rotation");
+    expect(mismatched).toContainEqual({ key: "rotation", label, mismatch: true });
+  });
 });

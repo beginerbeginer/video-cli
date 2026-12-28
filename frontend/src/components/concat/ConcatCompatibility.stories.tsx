@@ -126,6 +126,30 @@ export const IncompatibleSameResolution: Story = {
   },
 };
 
+export const IncompatibleRotationOnly: Story = {
+  name: "互換なし（回転だけが違う）",
+  args: {
+    ...INCOMPATIBLE,
+    differences: [
+      {
+        index: 1,
+        path: "/home/user/videos/phone.mov",
+        field: "rotation",
+        value: "180",
+        expected: "0",
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText("2 本目 phone.mov: 回転が 180 度（1 本目は 0 度）"),
+    ).toBeVisible();
+    // 見えている解像度は同じなので、黒い帯は付かない。
+    await expect(canvas.queryByText(/黒い帯/)).not.toBeInTheDocument();
+  },
+};
+
 export const Dark: Story = {
   name: "ダーク",
   args: INCOMPATIBLE,
