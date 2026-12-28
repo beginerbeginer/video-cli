@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/beginerbeginer/video-cli/compare/v1.0.0...v1.1.0) (2026-12-28)
+
+
+### 新機能
+
+* 動画を長さごと・本数ごとに分割できるようにする ([#175](https://github.com/beginerbeginer/video-cli/issues/175)) ([7b40642](https://github.com/beginerbeginer/video-cli/commit/7b40642ddcee51a4383ae1bceafc49730bbee3a2))
+
+
+### 不具合の修正
+
+* 向きの違う動画を結合すると横倒しになる不具合を直す ([#174](https://github.com/beginerbeginer/video-cli/issues/174)) ([aa4f095](https://github.com/beginerbeginer/video-cli/commit/aa4f095b5a8e8435650da18d348688a5b3e6bff7))
+* 画面をビルドしていないときの案内を、README と同じコマンドにする ([#172](https://github.com/beginerbeginer/video-cli/issues/172)) ([b1139c8](https://github.com/beginerbeginer/video-cli/commit/b1139c8abd383f892fd3729d87b2e9814261983d))
+
 ## [1.0.0](https://github.com/beginerbeginer/video-cli/compare/v0.11.0...v1.0.0) (2026-12-22)
 
 
