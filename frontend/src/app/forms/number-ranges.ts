@@ -15,5 +15,6 @@ export const NUMBER_RANGES = {
   fps: { min: 1, max: 120, integer: false },
   gifFps: { min: 1, max: 60, integer: true },
   gifWidth: { min: 16, max: 1920, integer: true },
+  splitCount: { min: 2, max: 999, integer: true },
   cropSize: { min: 2, max: 7680, integer: true },
 } as const satisfies Record<string, NumberRange>;

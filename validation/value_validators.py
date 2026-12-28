@@ -156,3 +156,11 @@ def validate_volume_level(raw: str, label: str) -> float:
         raise ValidationError(f"{label} は 0.0〜10.0 の範囲で入力してください。")
 
     return value
+
+
+def parse_split_count(raw: str, label: str) -> int:
+    # 範囲は SplitPlan.by_count が確かめる（動画の長さによる下限と一緒に決まるため）。
+    try:
+        return int(raw)
+    except ValueError as exc:
+        raise ValidationError(f"{label} は整数で入力してください。") from exc

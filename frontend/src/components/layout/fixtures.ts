@@ -12,6 +12,7 @@ export const operationGroups: OperationGroup[] = [
 export const operations: OperationSummary[] = [
   { id: "trim", label: "動画を切り出す", group: "cut_join" },
   { id: "concat", label: "動画を結合する", group: "cut_join" },
+  { id: "split", label: "動画を分割する", group: "cut_join" },
   { id: "crop", label: "動画をクロップする", group: "cut_join" },
   { id: "resize", label: "動画サイズを変更する", group: "look_format" },
   { id: "rotate", label: "回転・反転する", group: "look_format" },

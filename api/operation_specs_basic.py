@@ -1,6 +1,6 @@
-"""trim と concat 以外の 12 操作の登録（issue #92）。
+"""trim と concat 以外の操作の登録（issue #92）。
 
-どれも「入力 1 つ・出力 1 つ・値は文字列の項目」なので、Params を書いて OperationSpec を作るだけで済む。
+split のほかは「入力 1 つ・出力 1 つ・値は文字列の項目」なので、Params を書いて OperationSpec を作るだけで済む。
 共通の検証（参照範囲・同じ実体・絶対パス化・出力の有無）は prepare_operation が行う。
 
 Why not api/operation_specs.py に直接書く: concat（#93）も同じ表に登録するため、操作の定義を
@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from api.command_plan import CommandPlan
 from api.operation_specs import OPERATION_SPECS, OperationSpec
 from domain import operations
 from domain.media_info import MediaInfo
@@ -28,6 +29,13 @@ from usecases.mute_flow import MuteForm, build_mute_command_from_form, validate_
 from usecases.resize_flow import ResizeForm, build_resize_command_from_form, validate_resize_form
 from usecases.rotate_flow import ROTATE_DIRECTIONS, RotateForm, build_rotate_command_from_form, validate_rotate_form
 from usecases.speed_flow import SpeedForm, build_speed_command_from_form, validate_speed_form, validate_speed_raw
+from usecases.split_flow import (
+    SPLIT_MODES,
+    SplitForm,
+    build_split_command_from_form,
+    list_split_outputs,
+    validate_split_form,
+)
 from usecases.thumbnail_flow import ThumbnailForm, build_thumbnail_command_from_form, validate_thumbnail_form
 from usecases.volume_flow import VolumeForm, build_volume_command_from_form, validate_volume_form
 
@@ -117,6 +125,14 @@ class AudioExtractParams(_Params):
     output_file: str
 
 
+class SplitParams(_Params):
+    input_file: str
+    mode: str
+    length_raw: str
+    count_raw: str
+    output_file: str
+
+
 def _same_as_input(_form: Any, media_info: MediaInfo) -> float | None:
     return media_info.duration_seconds
 
@@ -171,6 +187,17 @@ BASIC_OPERATION_SPECS: tuple[OperationSpec, ...] = (
         validate_audio_extract_form,
         build_audio_extract_command_from_form,
     ),
+    OperationSpec(
+        id=operations.SPLIT,
+        params_model=SplitParams,
+        form_class=SplitForm,
+        validate=validate_split_form,
+        # 区切りの時刻は動画の長さで決まるので、Form だけを受け取る build_command では作れない。
+        build_command=None,
+        plan_command=lambda form, media_info: CommandPlan.fixed(build_split_command_from_form(form, media_info)),
+        expected_duration=_same_as_input,
+        list_outputs=list_split_outputs,
+    ),
 )
 
 # Why not api/operation_specs.py で BASIC_OPERATION_SPECS を import して表を作る: このファイルが
@@ -184,6 +211,7 @@ OPERATION_SPECS.update({spec.id: spec for spec in BASIC_OPERATION_SPECS})
 # OpenAPI に操作ごとの項目の型が出ない。
 FIELD_CHOICES: dict[str, dict[str, list[dict[str, str]]]] = {
     operations.ROTATE: {"direction": [{"value": value, "label": label} for value, label in ROTATE_DIRECTIONS.items()]},
+    operations.SPLIT: {"mode": [{"value": value, "label": label} for value, label in SPLIT_MODES.items()]},
 }
 
 

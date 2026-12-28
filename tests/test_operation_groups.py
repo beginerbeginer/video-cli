@@ -28,7 +28,8 @@ class TestOperationGroups(unittest.TestCase):
         # Assert
         self.assertEqual(unknown, set())
 
-    def test_trimとconcatは切る・つなぐに入る(self):
+    def test_trimとconcatとsplitは切る・つなぐに入る(self):
         # Act / Assert
         self.assertEqual(operations.OPERATION_GROUP_OF[operations.TRIM], operations.GROUP_CUT_JOIN)
         self.assertEqual(operations.OPERATION_GROUP_OF[operations.CONCAT], operations.GROUP_CUT_JOIN)
+        self.assertEqual(operations.OPERATION_GROUP_OF[operations.SPLIT], operations.GROUP_CUT_JOIN)

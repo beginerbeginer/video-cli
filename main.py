@@ -17,6 +17,7 @@ from usecases.mute_flow import run_mute_flow
 from usecases.resize_flow import run_resize_flow
 from usecases.rotate_flow import run_rotate_flow
 from usecases.speed_flow import run_speed_flow
+from usecases.split_flow import run_split_flow
 from usecases.thumbnail_flow import run_thumbnail_flow
 from usecases.trim_flow import run_trim_flow
 from usecases.ui_port import UIPort
@@ -50,6 +51,7 @@ def build_operation_handlers(ui: UIPort) -> dict[str, OperationHandler]:
         operations.CROP: lambda: run_crop_flow(ui),
         operations.COMPRESS: lambda: run_compress_flow(ui),
         operations.FPS: lambda: run_fps_flow(ui),
+        operations.SPLIT: lambda: run_split_flow(ui),
         operations.EXIT: exit_program,
     }
 

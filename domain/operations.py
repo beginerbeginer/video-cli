@@ -1,5 +1,6 @@
 COMPRESS = "compress"
 FPS = "fps"
+SPLIT = "split"
 TRIM = "trim"
 CONCAT = "concat"
 RESIZE = "resize"
@@ -33,6 +34,7 @@ OPERATION_LABELS: dict[str, str] = {
     CROP: "動画をクロップする",
     COMPRESS: "動画を圧縮する",
     FPS: "フレームレートを変換する",
+    SPLIT: "動画を分割する",
     EXIT: "終了する",
 }
 
@@ -54,6 +56,7 @@ OPERATION_GROUPS: dict[str, str] = {
 
 OPERATION_GROUP_OF: dict[str, str] = {
     TRIM: GROUP_CUT_JOIN,
+    SPLIT: GROUP_CUT_JOIN,
     CONCAT: GROUP_CUT_JOIN,
     CROP: GROUP_CUT_JOIN,
     RESIZE: GROUP_LOOK_FORMAT,

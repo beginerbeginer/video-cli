@@ -40,7 +40,7 @@ const copy = (text: string) => {
 // キャンセルはジョブごとに違うので、ここには含めない。
 type PanelHandlers = Omit<
   JobPanelProps,
-  "operation" | "operationLabel" | "outputFile" | "state" | "onCancel"
+  "operation" | "operationLabel" | "outputFile" | "outputCount" | "state" | "onCancel"
 >;
 
 function labelOf(operations: readonly OperationSummary[], id: string): string {
@@ -72,6 +72,7 @@ function ActiveJob({ jobId, session, operations, handlers }: ActiveJobProps) {
         operation={operation}
         operationLabel={labelOf(operations, operation)}
         outputFile={outputFile}
+        outputCount={job.outputFiles?.length ?? 1}
         state={job.state}
         {...handlers}
         onCancel={job.cancel}

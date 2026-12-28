@@ -20,6 +20,7 @@ CURRENT_MENU_CHOICES = [
     ("動画をクロップする", operations.CROP),
     ("動画を圧縮する", operations.COMPRESS),
     ("フレームレートを変換する", operations.FPS),
+    ("動画を分割する", operations.SPLIT),
     ("終了する", operations.EXIT),
 ]
 

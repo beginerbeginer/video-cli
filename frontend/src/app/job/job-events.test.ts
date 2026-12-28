@@ -43,6 +43,20 @@ describe("toJobEvent", () => {
     });
   });
 
+  it("status の succeeded は、できたファイルの一覧を持つ", () => {
+    // Arrange / Act / Assert
+    expect(
+      toJobEvent({
+        event: "status",
+        data: '{"status": "succeeded", "output_files": ["/v/a_001.mp4", "/v/a_002.mp4"]}',
+      }),
+    ).toStrictEqual({
+      type: "status",
+      status: "succeeded",
+      outputFiles: ["/v/a_001.mp4", "/v/a_002.mp4"],
+    });
+  });
+
   it("status の failed は、エラーの文と詳細を持つ", () => {
     // Arrange / Act
     const event = toJobEvent({

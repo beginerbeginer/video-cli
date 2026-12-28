@@ -61,17 +61,48 @@ def extract_duration(format_info: dict) -> float | None:
     return float(raw)
 
 
+def _to_seconds(raw: object) -> float | None:
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_clock(raw: str) -> float | None:
+    try:
+        hours, minutes, seconds = raw.split(":")
+        return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+    except ValueError:
+        return None
+
+
+def extract_video_end(stream: dict | None, format_info: dict) -> float | None:
+    """映像が終わる時刻（動画の先頭からの秒）。映像が無い・分からないときは None。"""
+    if stream is None:
+        return None
+    file_start = _to_seconds(format_info.get("start_time")) or 0.0
+    duration = _to_seconds(stream.get("duration"))
+    if duration is None:
+        # mkv と webm はストリームの長さを持たず、tags に「終わりの時刻」を書く。
+        end = _parse_clock(stream.get("tags", {}).get("DURATION", ""))
+        return None if end is None else end - file_start
+    start = _to_seconds(stream.get("start_time")) or 0.0
+    return start - file_start + duration
+
+
 def split_ffprobe_output(ffprobe_output: dict) -> tuple[dict, list[dict]]:
     return ffprobe_output.get("format", {}), ffprobe_output.get("streams", [])
 
 
 def build_media_info(file_path: str, ffprobe_output: dict) -> MediaInfo:
     format_info, streams = split_ffprobe_output(ffprobe_output)
+    video_stream = find_stream(streams, "video")
 
     return MediaInfo(
         path=file_path,
         duration_seconds=extract_duration(format_info),
         format_name=format_info.get("format_name"),
-        video=extract_video_info(find_stream(streams, "video")),
+        video=extract_video_info(video_stream),
         audio=extract_audio_info(find_stream(streams, "audio")),
+        video_end_seconds=extract_video_end(video_stream, format_info),
     )

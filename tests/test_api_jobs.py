@@ -169,6 +169,10 @@ class TestPreview(_JobsApiTestCase):
         # Assert
         self.assertEqual(res.status_code, 200, res.text)
         self.assertTrue(res.json()["output_exists"])
+        self.assertEqual(res.json()["existing_output_files"], [str(self.output)])
+
+    def test_出力が1つの操作のoutput_filesは出力ファイル1つになる(self):
+        self.assertEqual(self.preview().json()["output_files"], [str(self.output)])
 
     def test_終了時間が動画の長さを超えると422でfieldがend_rawになる(self):
         # Act
@@ -338,6 +342,10 @@ class TestSubmitJob(_JobsApiTestCase):
 
         # Assert
         self.assert_field_error(res, "output_file", status_code=409)
+        self.assertEqual(
+            res.json()["errors"][0]["message"],
+            "出力ファイルがすでにあります。上書きするか、別の名前にしてください。",
+        )
         self.run_ffmpeg.assert_not_called()
         self.assertEqual(self.output.read_bytes(), b"old")
 
@@ -553,7 +561,7 @@ class TestJobEvents(_JobsApiTestCase):
                 ("status", {"status": "running"}),
                 ("log", {"line": "ffmpeg version 7"}),
                 ("progress", {"percent": 50.0, "out_time_seconds": 2.0, "speed": "1.0x"}),
-                ("status", {"status": "succeeded"}),
+                ("status", {"status": "succeeded", "output_files": []}),
             ],
         )
 

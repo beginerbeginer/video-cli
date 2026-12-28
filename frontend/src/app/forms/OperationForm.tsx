@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
@@ -12,12 +13,13 @@ import { CommandPreview } from "@/components/form/CommandPreview";
 import { fieldId } from "@/components/form/field-id";
 import { OperationFormLayout } from "@/components/form/OperationFormLayout";
 import type { FormError } from "@/components/form/OperationFormLayout";
+import { fileName } from "@/lib/format-job";
 
 import { copyToClipboard, unavailableReasonOf, waitingReason } from "./form-status";
 import { INPUT_FIELD, OUTPUT_FIELD } from "./form-types";
 import { suggestOutputPath } from "./output-name";
 import { OutputWarning } from "./OutputWarning";
-import { useCommandPreview } from "./use-command-preview";
+import { PREVIEW_QUERY_KEY, useCommandPreview } from "./use-command-preview";
 
 import type { FieldBinding, FormValues, OperationFormDefinition } from "./form-types";
 
@@ -96,8 +98,10 @@ export function OperationForm({
   const [inputSource, setInputSource] = useState<PathSource>("browsed");
   const mediaInfo = useInputMediaInfo(inputFile, inputSource);
   const preview = useCommandPreview(operation.id, values, hasInput);
-  // 上書きを選んだ出力ファイル。出力ファイルを変えたら、選び直してもらう。
-  const [overwritePath, setOverwritePath] = useState<string>();
+  const queryClient = useQueryClient();
+  // 上書きを選んだときの、出力ファイルと重なるファイル。どちらかが変わったら、選び直してもらう。
+  // Why not 出力ファイルの名前だけで覚える: 分割は、名前がそのままでも本数を増やすと重なるファイルが増える。
+  const [overwriteKey, setOverwriteKey] = useState<string>();
   const [submitFailure, setSubmitFailure] = useState<SubmitFailure>();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -115,7 +119,11 @@ export function OperationForm({
   const generalSubmitErrors = submitErrors.filter((error) => error.field === undefined);
 
   const doesOutputExist = preview.status === "ready" && preview.doesOutputExist;
-  const isOverwriteChosen = overwritePath === outputFile;
+  const outputFiles = preview.status === "ready" ? preview.outputFiles : [];
+  const existingFiles = preview.status === "ready" ? preview.existingOutputFiles : [];
+  const hasManyOutputs = outputFiles.length > 1;
+  const currentOverwriteKey = JSON.stringify([outputFile, ...existingFiles]);
+  const isOverwriteChosen = overwriteKey === currentOverwriteKey;
 
   const setField = (name: string, value: string) => {
     form.setValue(name, value, { shouldDirty: true });
@@ -150,6 +158,11 @@ export function OperationForm({
         overwrite: doesOutputExist && isOverwriteChosen,
       });
       setSubmitFailure(result.ok ? undefined : { key: valuesKey, errors: result.errors });
+      if (!result.ok) {
+        // 確かめたあとに出力ファイルができていると 409 になる（同じ設定でもう一度実行したときなど）。
+        // 確かめ直さないと、画面には警告が出ず、上書きを選べないまま止まる。
+        await queryClient.invalidateQueries({ queryKey: PREVIEW_QUERY_KEY });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -199,18 +212,26 @@ export function OperationForm({
               setField(OUTPUT_FIELD, path);
             }}
           />
+          {hasManyOutputs && (
+            <p className="text-sm break-all text-muted-foreground">
+              {`${String(outputFiles.length)} 個のファイルができます（${fileName(outputFiles[0] ?? "")} 〜 ${fileName(outputFiles.at(-1) ?? "")}）。`}
+            </p>
+          )}
           {doesOutputExist && (
             <OutputWarning
               path={outputFile}
+              existingPaths={hasManyOutputs ? existingFiles : undefined}
               isOverwriteChosen={isOverwriteChosen}
               onOverwrite={() => {
-                setOverwritePath(outputFile);
+                setOverwriteKey(currentOverwriteKey);
+                // 409 のエラーは上書きを選べば解ける。残すと、選んでも実行できない。
+                setSubmitFailure(undefined);
               }}
               onRename={(path) => {
                 setField(OUTPUT_FIELD, path);
               }}
               onUndo={() => {
-                setOverwritePath(undefined);
+                setOverwriteKey(undefined);
               }}
             />
           )}

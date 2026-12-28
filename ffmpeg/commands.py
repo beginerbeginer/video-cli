@@ -1,3 +1,5 @@
+import os
+from collections.abc import Sequence
 from contextlib import contextmanager
 from fractions import Fraction
 from pathlib import Path
@@ -6,6 +8,7 @@ from typing import Generator
 
 from domain.audio_formats import AUDIO_CODEC_BY_EXTENSION
 from domain.media_info import MediaInfo, VideoStreamInfo
+from domain.split_plan import SEQUENCE_DIGITS
 from domain.trim_range import TrimRange
 from shared.errors import ValidationError
 
@@ -29,6 +32,48 @@ def build_trim_command(
         "-c:a",
         "aac",
         output_file,
+    ]
+
+
+def _format_split_time(seconds: float) -> str:
+    return f"{seconds:.6f}".rstrip("0").rstrip(".")
+
+
+def _split_output_pattern(output_file: str) -> str:
+    # Why not そのまま渡す: segment は出力の名前の % を連番の指定として読み、"50%.mp4" のような名前で失敗する。
+    stem, extension = os.path.splitext(output_file.replace("%", "%%"))
+    return f"{stem}_%0{SEQUENCE_DIGITS}d{extension}"
+
+
+def build_split_command(input_file: str, output_file: str, boundaries: Sequence[float]) -> list[str]:
+    """区切りの時刻で切り、output_file の名前に連番を付けたファイルに書き出す。
+
+    Why not -c copy: 元のキーフレームでしか切れず、指定した長さにも本数にもならない。
+    """
+    times = ",".join(_format_split_time(boundary) for boundary in boundaries)
+    return [
+        "ffmpeg",
+        "-y",
+        "-i",
+        input_file,
+        "-c:v",
+        "libx264",
+        "-c:a",
+        "aac",
+        "-force_key_frames",
+        times,
+        "-f",
+        "segment",
+        "-segment_times",
+        times,
+        # 区切りとちょうど同じ時刻のキーフレームを、ffmpeg 6.1 が見逃して次の区切りまで切らないことがある。
+        "-segment_time_delta",
+        "0.01",
+        "-reset_timestamps",
+        "1",
+        "-segment_start_number",
+        "1",
+        _split_output_pattern(output_file),
     ]
 
 

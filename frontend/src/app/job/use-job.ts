@@ -30,6 +30,7 @@ export interface UseJobResult {
   logs: readonly string[];
   operation: string | undefined;
   outputFile: string | undefined;
+  outputFiles: readonly string[] | undefined;
   cancel: () => void;
 }
 
@@ -231,6 +232,7 @@ export function useJob(
     logs: model.logs,
     operation: model.operation,
     outputFile: model.outputFile,
+    outputFiles: model.outputFiles,
     cancel: () => {
       cancelMutation.mutate();
     },

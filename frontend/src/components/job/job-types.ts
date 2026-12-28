@@ -21,6 +21,8 @@ export type JobPanelState =
   | {
       status: "succeeded";
       outputFile: string;
+      // 出力が複数のときだけ渡す。outputFile はその先頭。
+      outputFiles?: readonly string[];
       durationSeconds?: number;
       sizeBytes?: number;
       elapsedSeconds: number;

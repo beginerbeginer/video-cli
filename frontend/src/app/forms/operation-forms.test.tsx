@@ -26,6 +26,8 @@ function recordLastPreview() {
         command: [],
         command_text: fakeCommandText(body.params),
         output_exists: false,
+        output_files: [],
+        existing_output_files: [],
       });
     }),
   );
@@ -71,7 +73,7 @@ describe("各操作のフォーム", () => {
     localStorage.clear();
   });
 
-  it("concat と info のほかの 13 操作にフォームがある", () => {
+  it("concat と info のほかの 14 操作にフォームがある", () => {
     // Arrange
     const ids = [
       "trim",
@@ -87,6 +89,7 @@ describe("各操作のフォーム", () => {
       "mute",
       "convert",
       "audio_extract",
+      "split",
       "concat",
       "info",
     ];
@@ -379,5 +382,42 @@ describe("各操作のフォーム", () => {
     await expectPreviewed(lastPreview, {
       output_file: "/home/user/videos/旅行_2026-audio.m4a",
     });
+  });
+
+  it("split: 本数で分けるときは本数だけを入れ、範囲を示して preview に送る", async () => {
+    // Arrange
+    const { lastPreview } = await renderOperation("split");
+    const modes = within(screen.getByRole("group", { name: "分け方" }));
+    expect(modes.getByRole("radio", { name: "本数で分ける" })).toBeChecked();
+    expect(screen.queryByRole("textbox", { name: "1 本の長さ" })).not.toBeInTheDocument();
+    const count = screen.getByRole("spinbutton", { name: "本数" });
+
+    // Act
+    await userEvent.clear(count);
+    await userEvent.type(count, "3");
+
+    // Assert
+    expect(count).toHaveAccessibleDescription(/範囲: 2〜999 本/);
+    await expectPreviewed(lastPreview, {
+      mode: "count",
+      count_raw: "3",
+      output_file: "/home/user/videos/旅行_2026-split.mp4",
+    });
+  });
+
+  it("split: 長さで分けるときは 1 本の長さを秒か HH:MM:SS で入れ、preview に送る", async () => {
+    // Arrange
+    const { lastPreview } = await renderOperation("split");
+
+    // Act
+    await userEvent.click(screen.getByRole("radio", { name: "長さで分ける" }));
+    const length = screen.getByRole("textbox", { name: "1 本の長さ" });
+    await userEvent.clear(length);
+    await userEvent.type(length, "00:05:00");
+
+    // Assert
+    expect(screen.queryByRole("spinbutton", { name: "本数" })).not.toBeInTheDocument();
+    expect(length).toHaveAccessibleDescription(/秒数 または HH:MM:SS/);
+    await expectPreviewed(lastPreview, { mode: "length", length_raw: "00:05:00" });
   });
 });

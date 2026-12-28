@@ -22,6 +22,7 @@ from domain import operations
 from shared.errors import ValidationError
 from usecases.concat_flow import ConcatForm, validate_concat_form
 from usecases.trim_flow import TrimForm, build_trim_command_from_form, parse_trim_range, validate_trim_form
+from validation.file_validators import is_same_entity
 
 
 class ParamsError(Exception):
@@ -49,6 +50,9 @@ class OperationSpec:
     # 実行の間だけ一時ファイルが要る操作（concat のリストファイル）で、build_command の代わりに使う。
     # Why not build_command で一時ファイルを作る: preview でもファイルが残り、待ち行列で止めたジョブの分も消し忘れる。
     plan_command: Callable[[Any, Any], CommandPlan] | None = None
+    # 実際にできるファイルが output_field の名前と違う操作（split の連番など）で、全部のパスを返す。
+    # 上書きの確認・入力と同じファイルの拒否・キャンセルの後片付けは、すべてこの一覧に対して行う。
+    list_outputs: Callable[[Any, Any], list[str]] | None = None
 
     def to_form(self, params: BaseModel) -> Any:
         return self.form_class(**params.model_dump())
@@ -62,6 +66,11 @@ class OperationSpec:
             return self.plan_command(form, validated)
         return CommandPlan.fixed(self.build_command(form))
 
+    def output_files(self, form: Any, validated: Any) -> list[str]:
+        if self.list_outputs is not None:
+            return self.list_outputs(form, validated)
+        return [getattr(form, self.output_field)]
+
     @property
     def path_fields(self) -> tuple[str, ...]:
         return (*self.input_fields, self.output_field)
@@ -71,14 +80,19 @@ class OperationSpec:
 class PreparedOperation:
     operation: str
     command: list[str]
-    output_file: Path
-    output_exists: bool
+    output_files: tuple[Path, ...]
+    # output_files のうち、すでにあるもの。
+    existing_output_files: tuple[Path, ...]
     expected_duration: float | None
     # 実行するときはこの中に入り、渡されたコマンドを使う。抜けると一時ファイルが消える。
     open_command: Callable[[], AbstractContextManager[list[str]]] | None = None
 
     def open_run_command(self) -> AbstractContextManager[list[str]]:
         return nullcontext(self.command) if self.open_command is None else self.open_command()
+
+    @property
+    def output_exists(self) -> bool:
+        return bool(self.existing_output_files)
 
     @property
     def command_text(self) -> str:
@@ -147,20 +161,9 @@ def _input_paths(spec: OperationSpec, form: Any) -> Iterator[Path]:
             yield Path(item)
 
 
-def _is_same_entity(a: Path, b: Path) -> bool:
-    # Why not resolve の比較だけ: ハードリンクは別のパスでも同じ実体なので、samefile でも確かめる。
-    if a.resolve() == b.resolve():
-        return True
-    try:
-        return os.path.samefile(a, b)
-    except OSError:
-        return False
-
-
-def _reject_output_same_as_input(spec: OperationSpec, form: Any) -> None:
-    output = Path(getattr(form, spec.output_field))
+def _reject_output_same_as_input(spec: OperationSpec, form: Any, output_files: tuple[Path, ...]) -> None:
     for input_path in _input_paths(spec, form):
-        if _is_same_entity(input_path, output):
+        if any(is_same_entity(input_path, output) for output in output_files):
             raise ValidationError(
                 "出力ファイルに入力ファイルと同じものは指定できません。元の動画が壊れるためです。",
                 field=spec.output_field,
@@ -170,14 +173,18 @@ def _reject_output_same_as_input(spec: OperationSpec, form: Any) -> None:
 def prepare_operation(spec: OperationSpec, raw_params: dict[str, Any]) -> PreparedOperation:
     form = _absolutize_paths(spec, spec.to_form(_parse_params(spec, raw_params)))
     validated = spec.validate(form)
-    _reject_output_same_as_input(spec, form)
-    output_file = Path(getattr(form, spec.output_field))
+    # Why not output_field の確認だけで済ませる: 名前は範囲の中でも、連番のファイルがすでにあり、
+    # 範囲の外を指すリンクになっていることがある。
+    output_files = tuple(
+        Path(_absolutize_within_root(raw, spec.output_field)) for raw in spec.output_files(form, validated)
+    )
+    _reject_output_same_as_input(spec, form, output_files)
     plan = spec.plan(form, validated)
     return PreparedOperation(
         operation=spec.id,
         command=plan.preview,
-        output_file=output_file,
-        output_exists=output_file.exists(),
+        output_files=output_files,
+        existing_output_files=tuple(path for path in output_files if path.exists()),
         expected_duration=spec.expected_duration(form, validated),
         open_command=plan.open,
     )
@@ -215,7 +222,7 @@ CONCAT_SPEC = OperationSpec(
 
 OPERATION_SPECS: dict[str, OperationSpec] = {spec.id: spec for spec in (TRIM_SPEC, CONCAT_SPEC)}
 
-# trim と concat 以外の 12 操作は、読み込まれたときに自分で OPERATION_SPECS に足す（循環 import を避けるため）。
+# trim と concat 以外の操作は、読み込まれたときに自分で OPERATION_SPECS に足す（循環 import を避けるため）。
 import api.operation_specs_basic  # noqa: E402, F401, I001
 
 

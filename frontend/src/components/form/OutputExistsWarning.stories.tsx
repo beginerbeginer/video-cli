@@ -58,6 +58,59 @@ export const WithoutDetails: Story = {
   },
 };
 
+const PARTS = [1, 2, 3].map((n) => `/Users/example/Movies/trip-split_00${String(n)}.mp4`);
+
+export const ManyFiles: Story = {
+  name: "重なるファイルが複数",
+  args: {
+    path: "/Users/example/Movies/trip-split.mp4",
+    existingPaths: PARTS,
+    sizeBytes: undefined,
+    modifiedAt: undefined,
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("出力ファイルがすでにあります（3 個）")).toBeInTheDocument();
+    await expect(canvas.getAllByRole("listitem").map((item) => item.textContent)).toStrictEqual(
+      PARTS,
+    );
+
+    // 別の名前は、連番の付いたファイルではなく、利用者が決めた名前から作る。
+    await userEvent.click(
+      canvas.getByRole("button", { name: "別の名前にする（trip-split-2.mp4）" }),
+    );
+    await expect(args.onRename).toHaveBeenCalledWith("/Users/example/Movies/trip-split-2.mp4");
+  },
+};
+
+export const OneOfManyFiles: Story = {
+  name: "連番のうち 1 つだけが重なる",
+  args: { path: "/Users/example/Movies/trip-split.mp4", existingPaths: PARTS.slice(1, 2) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("出力ファイルがすでにあります")).toBeInTheDocument();
+    await expect(canvas.getByText("/Users/example/Movies/trip-split_002.mp4")).toBeInTheDocument();
+    await expect(canvas.getByText("12.3 MB")).toBeInTheDocument();
+  },
+};
+
+export const VeryManyFiles: Story = {
+  name: "重なるファイルがとても多い",
+  args: {
+    path: "/Users/example/Movies/trip-split.mp4",
+    existingPaths: Array.from(
+      { length: 999 },
+      (_, index) => `/Users/example/Movies/trip-split_${String(index + 1).padStart(3, "0")}.mp4`,
+    ),
+    sizeBytes: undefined,
+    modifiedAt: undefined,
+  },
+  play: async ({ canvasElement }) => {
+    const warning = within(canvasElement).getByRole("region", { name: /999 個/ });
+    await expect(warning.getBoundingClientRect().height).toBeLessThan(400);
+  },
+};
+
 export const Overwrite: Story = {
   name: "上書きを選んだ",
   args: { decision: "overwrite" },

@@ -12,7 +12,7 @@ export interface JobErrorInfo {
 export type JobEvent =
   | { type: "progress"; percent?: number; outTimeSeconds: number; speed: string }
   | { type: "log"; line: string }
-  | { type: "status"; status: JobStatus; error?: JobErrorInfo };
+  | { type: "status"; status: JobStatus; error?: JobErrorInfo; outputFiles?: readonly string[] };
 
 /**
 画面が覚えておく 1 つのジョブの状態。GET の結果と SSE のイベントを、届いた順に重ねて作る。
@@ -21,6 +21,8 @@ export interface JobModel {
   status: JobStatus;
   operation?: string;
   outputFile?: string;
+  // 終わる前は書き出す予定のファイル、終わったあとは実際に書いたファイル。
+  outputFiles?: readonly string[];
   percent?: number;
   outTimeSeconds: number;
   speed: string;
@@ -73,6 +75,12 @@ function toErrorInfo(error: JobView["error"]): JobErrorInfo | undefined {
     : { message: error.message, detail: error.detail };
 }
 
+// 空（キャンセルで消した・古い応答で分からない）なら、前に知っていたパスを残す。理由は applySnapshot の output_file と同じ。
+function withOutputFiles(model: JobModel, outputFiles: readonly string[] = []): JobModel {
+  const [first] = outputFiles;
+  return first === undefined ? model : { ...model, outputFile: first, outputFiles };
+}
+
 type Progress = Extract<JobEvent, { type: "progress" }>;
 
 // % が無い進み具合が来たら、前の % を残さずに消す（exactOptionalPropertyTypes なので undefined は入れられない）。
@@ -100,7 +108,7 @@ function applySnapshot(model: JobModel, view: JobView, now: number): JobModel {
   if (view.output_file !== null) {
     next.outputFile = view.output_file;
   }
-  return withError(next, toErrorInfo(view.error));
+  return withError(withOutputFiles(next, view.output_files), toErrorInfo(view.error));
 }
 
 function applyEvent(model: JobModel, event: JobEvent, now: number): JobModel {
@@ -112,7 +120,8 @@ function applyEvent(model: JobModel, event: JobEvent, now: number): JobModel {
       return { ...model, logs: [...model.logs, event.line] };
     }
     case "status": {
-      return withError(withStatus(model, event.status, now), event.error);
+      const next = withStatus(model, event.status, now);
+      return withError(withOutputFiles(next, event.outputFiles), event.error);
     }
   }
 }
@@ -179,6 +188,8 @@ export function toPanelState(model: JobModel, now: number): JobPanelState {
       return {
         status: "succeeded",
         outputFile: model.outputFile ?? "",
+        ...(model.outputFiles !== undefined &&
+          model.outputFiles.length > 1 && { outputFiles: model.outputFiles }),
         elapsedSeconds: elapsedSeconds(model, now),
       };
     }

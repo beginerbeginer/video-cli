@@ -207,4 +207,20 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     usedIn: [98],
     status: "画面で使用中",
   },
+
+  // #48 動画の分割（出力が複数になる操作）
+  {
+    name: "ChoiceField",
+    summary: "決まった選択肢から 1 つを選ぶボタンの並び（分割の「長さ」「本数」など）",
+    issue: 48,
+    usedIn: [48],
+    status: "画面で使用中",
+  },
+  {
+    name: "OutputFileList",
+    summary: "できたファイルの一覧。次の操作で使う 1 つを選ぶ",
+    issue: 48,
+    usedIn: [48],
+    status: "画面で使用中",
+  },
 ];

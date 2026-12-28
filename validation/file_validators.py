@@ -1,3 +1,5 @@
+import os
+from collections.abc import Iterable
 from pathlib import Path
 
 from domain.audio_formats import AUDIO_CODEC_BY_EXTENSION
@@ -72,3 +74,25 @@ def validate_output_directory_exists(file_path: str) -> None:
         raise ValidationError(f"出力先ディレクトリが存在しません: {parent}")
     if not parent.is_dir():
         raise ValidationError(f"出力先ディレクトリではありません: {parent}")
+
+
+def is_same_entity(a: Path, b: Path) -> bool:
+    # Why not resolve の比較だけ: ハードリンクは別のパスでも同じ実体なので、samefile でも確かめる。
+    if a.resolve() == b.resolve():
+        return True
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+def validate_outputs_differ_from_input(output_files: Iterable[str], input_file: str) -> None:
+    # Why not ffmpeg に任せる: 出力が 1 つなら ffmpeg が同じファイルだと気付いて止まるが、
+    # 連番で書き出すときは確かめずに書き始め、元の動画を壊す。
+    source = Path(input_file)
+    for output_file in output_files:
+        if is_same_entity(source, Path(output_file)):
+            raise ValidationError(
+                f"出力ファイルが入力ファイルと同じになります: {Path(output_file).name}\n"
+                "元の動画が壊れるため、別の名前にしてください。"
+            )

@@ -176,6 +176,26 @@ describe("JobArea", () => {
     expect(within(panel()).getByText("未実行")).toBeInTheDocument();
   });
 
+  it("出力が複数のジョブは、一覧から選んだファイルを渡して続けられる", async () => {
+    // Arrange
+    acceptJobs();
+    respondJob({
+      ...jobViews.succeeded,
+      output_file: "/videos/a_001.mp4",
+      output_files: ["/videos/a_001.mp4", "/videos/a_002.mp4"],
+    });
+    const onContinueWith = vi.fn<(path: string) => void>();
+    renderArea({ onContinueWith });
+    await startJob();
+
+    // Act
+    await userEvent.click(await within(panel()).findByRole("radio", { name: "a_002.mp4" }));
+    await userEvent.click(within(panel()).getByRole("button", { name: "この出力で続ける" }));
+
+    // Assert
+    expect(onContinueWith).toHaveBeenCalledWith("/videos/a_002.mp4");
+  });
+
   it("実行中は % と速度が出て、キャンセルを押すとキャンセル済みになる", async () => {
     // Arrange
     acceptJobs();

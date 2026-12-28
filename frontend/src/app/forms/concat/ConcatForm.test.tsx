@@ -51,6 +51,8 @@ function serveConcatApi({ outputExists = false }: { outputExists?: boolean } = {
         command: [],
         command_text: `ffmpeg ${files.map((file) => `-i ${file}`).join(" ")} ${output}`,
         output_exists: outputExists,
+        output_files: [output],
+        existing_output_files: outputExists ? [output] : [],
       });
     }),
   );

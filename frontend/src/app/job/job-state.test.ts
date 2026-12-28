@@ -43,6 +43,28 @@ describe("jobReducer", () => {
     expect(next.outputFile).toBe("/videos/out.mp4");
   });
 
+  it("出力が複数のジョブは、完了の知らせに付いた「実際にできたファイル」で一覧を置き換える", () => {
+    // Arrange
+    const planned = ["/videos/a_001.mp4", "/videos/a_002.mp4", "/videos/a_003.mp4"];
+    const running = jobReducer(initialJobModel, {
+      type: "snapshot",
+      view: { ...jobViews.running, output_file: "/videos/a_001.mp4", output_files: planned },
+      now: 0,
+    });
+    expect(running.outputFiles).toStrictEqual(planned);
+
+    // Act
+    const done = jobReducer(running, {
+      type: "event",
+      event: { type: "status", status: "succeeded", outputFiles: planned.slice(1) },
+      now: 0,
+    });
+
+    // Assert
+    expect(done.outputFiles).toStrictEqual(planned.slice(1));
+    expect(done.outputFile).toBe("/videos/a_002.mp4");
+  });
+
   it("progress のイベントで % と書き出し済みの秒数と速度が変わる", () => {
     // Arrange
     const before = model({ status: "running" });
@@ -218,6 +240,15 @@ describe("toPanelState", () => {
       outputFile: "/videos/out.mp4",
       elapsedSeconds: 72,
     });
+  });
+
+  it("完了した出力が複数なら、できたファイルの一覧も渡す", () => {
+    // Arrange
+    const outputFiles = ["/videos/a_001.mp4", "/videos/a_002.mp4"];
+    const done = model({ status: "succeeded", outputFile: "/videos/a_001.mp4", outputFiles });
+
+    // Act / Assert
+    expect(toPanelState(done, 0)).toMatchObject({ outputFile: "/videos/a_001.mp4", outputFiles });
   });
 
   it("失敗は、エラーの文と詳細を渡す", () => {

@@ -872,6 +872,13 @@
             ],
             "title": "Output File"
           },
+          "output_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Output Files"
+          },
           "error": {
             "anyOf": [
               {
@@ -890,6 +897,7 @@
           "status",
           "progress",
           "output_file",
+          "output_files",
           "error"
         ],
         "title": "JobView"
@@ -941,6 +949,17 @@
                 "type": "null"
               }
             ]
+          },
+          "video_end_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video End Seconds"
           }
         },
         "type": "object",
@@ -1053,13 +1072,29 @@
           "output_exists": {
             "type": "boolean",
             "title": "Output Exists"
+          },
+          "output_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Output Files"
+          },
+          "existing_output_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Existing Output Files"
           }
         },
         "type": "object",
         "required": [
           "command",
           "command_text",
-          "output_exists"
+          "output_exists",
+          "output_files",
+          "existing_output_files"
         ],
         "title": "PreviewResponse"
       },

@@ -48,6 +48,8 @@ export const defaultHandlers = [
       command: [],
       command_text: fakeCommandText(body.params),
       output_exists: false,
+      output_files: [String(body.params["output_file"])],
+      existing_output_files: [],
     });
   }),
   http.get("/api/health", () => HttpResponse.json(healthyResponse)),

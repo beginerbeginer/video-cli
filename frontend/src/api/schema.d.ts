@@ -368,6 +368,8 @@ export interface components {
             progress: components["schemas"]["JobProgress"];
             /** Output File */
             output_file: string | null;
+            /** Output Files */
+            output_files: string[];
             error: components["schemas"]["JobError"] | null;
         };
         /** MediaInfo */
@@ -380,6 +382,8 @@ export interface components {
             format_name: string | null;
             video: components["schemas"]["VideoStreamInfo"] | null;
             audio: components["schemas"]["AudioStreamInfo"] | null;
+            /** Video End Seconds */
+            video_end_seconds?: number | null;
         };
         /** OperationGroup */
         OperationGroup: {
@@ -422,6 +426,10 @@ export interface components {
             command_text: string;
             /** Output Exists */
             output_exists: boolean;
+            /** Output Files */
+            output_files: string[];
+            /** Existing Output Files */
+            existing_output_files: string[];
         };
         /** ProbeRequest */
         ProbeRequest: {

@@ -8,6 +8,7 @@ import { MuteSettings } from "./operations/MuteSettings";
 import { ResizeSettings } from "./operations/ResizeSettings";
 import { RotateSettings } from "./operations/RotateSettings";
 import { SpeedSettings } from "./operations/SpeedSettings";
+import { SplitSettings } from "./operations/SplitSettings";
 import { ThumbnailSettings } from "./operations/ThumbnailSettings";
 import { TrimSettings } from "./operations/TrimSettings";
 import { VolumeSettings } from "./operations/VolumeSettings";
@@ -22,6 +23,12 @@ export const operationForms = {
     description: "動画の一部を、開始時間から終了時間まで切り出します。",
     fieldLabels: { start_raw: "開始時間", end_raw: "終了時間" },
     Settings: TrimSettings,
+  },
+  split: {
+    description:
+      "動画を、決めた長さごと、または決めた本数に分けます。ファイル名には _001 からの番号が付きます。",
+    fieldLabels: { mode: "分け方", length_raw: "1 本の長さ", count_raw: "本数" },
+    Settings: SplitSettings,
   },
   resize: {
     description: "動画の幅と高さを変えます。",
