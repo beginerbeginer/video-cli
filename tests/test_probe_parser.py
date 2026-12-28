@@ -121,6 +121,11 @@ class TestExtractVideoEnd(unittest.TestCase):
 
         self.assertAlmostEqual(extract_video_end(stream, {"start_time": "0.000000"}), 3620.523)
 
+    def test_時刻が0から始まらないmkvは始まりのずれを引く(self):
+        stream = _video_stream(start_time="3.000000", tags={"DURATION": "00:00:23.000000000"})
+
+        self.assertAlmostEqual(extract_video_end(stream, {"start_time": "2.977000"}), 20.023)
+
     def test_映像が無いか長さが分からなければNone(self):
         for stream in (None, _video_stream(), _video_stream(tags={"DURATION": "abc"})):
             with self.subTest(stream=stream):

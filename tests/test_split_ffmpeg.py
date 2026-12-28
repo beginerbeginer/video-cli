@@ -81,6 +81,13 @@ class TestSplitWithFfmpeg(unittest.TestCase):
         source = make_clip(self.root / "in.mp4", video_seconds=8, audio_seconds=20)
         self.assert_lengths(self.split(source, "count", "2"), [4, 4])
 
+    def test_時刻が0から始まらないmkvも本数どおりの等しい長さになる(self):
+        original = make_clip(self.root / "in.mp4", video_seconds=20, audio_seconds=20)
+        source = str(self.root / "offset.mkv")
+        shift = ["-c", "copy", "-output_ts_offset", "100", "-muxdelay", "0"]
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", original, *shift, source], check=True)
+        self.assert_lengths(self.split(source, "count", "3"), [20 / 3] * 3)
+
     def test_名前にパーセントがあっても連番のファイルができる(self):
         source = make_clip(self.root / "50%.mp4", video_seconds=4)
         files = self.split(source, "count", "2", name="50%d.mp4")

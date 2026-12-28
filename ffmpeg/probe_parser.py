@@ -80,12 +80,14 @@ def extract_video_end(stream: dict | None, format_info: dict) -> float | None:
     """映像が終わる時刻（動画の先頭からの秒）。映像が無い・分からないときは None。"""
     if stream is None:
         return None
+    file_start = _to_seconds(format_info.get("start_time")) or 0.0
     duration = _to_seconds(stream.get("duration"))
     if duration is None:
         # mkv と webm はストリームの長さを持たず、tags に「終わりの時刻」を書く。
-        return _parse_clock(stream.get("tags", {}).get("DURATION", ""))
+        end = _parse_clock(stream.get("tags", {}).get("DURATION", ""))
+        return None if end is None else end - file_start
     start = _to_seconds(stream.get("start_time")) or 0.0
-    return start - (_to_seconds(format_info.get("start_time")) or 0.0) + duration
+    return start - file_start + duration
 
 
 def split_ffprobe_output(ffprobe_output: dict) -> tuple[dict, list[dict]]:
