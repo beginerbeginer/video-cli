@@ -21,7 +21,9 @@ const SUGGESTED_OUTPUT = "/home/user/videos/結合/part1-merged.mp4";
 
 // 結合のテストで使うフォルダとメディア情報を、既定の見本（src/test/msw-server.ts）に足す。
 // 互換性は、phone.mov が入っていれば再エンコード、そうでなければコピーを返す。
-function serveConcatApi({ outputExists = false }: { outputExists?: boolean } = {}) {
+function serveConcatApi({
+  isExisting = () => false,
+}: { isExisting?: (output: string) => boolean } = {}) {
   type Schemas = components["schemas"];
   const checks: string[][] = [];
   const previews: Record<string, unknown>[] = [];
@@ -47,16 +49,43 @@ function serveConcatApi({ outputExists = false }: { outputExists?: boolean } = {
         input_files: string[];
         output_file: string;
       };
+      const doesOutputExist = isExisting(output);
       return HttpResponse.json<Schemas["PreviewResponse"]>({
         command: [],
         command_text: `ffmpeg ${files.map((file) => `-i ${file}`).join(" ")} ${output}`,
-        output_exists: outputExists,
+        output_exists: doesOutputExist,
         output_files: [output],
-        existing_output_files: outputExists ? [output] : [],
+        existing_output_files: doesOutputExist ? [output] : [],
       });
     }),
   );
   return { checks, previews };
+}
+
+// 1 回目の実行が終わり、画面が確かめたあとに同じ名前の出力ファイルができた状態で、もう一度実行する。
+async function runAgainAfterOutputCreated() {
+  const created = new Set<string>();
+  serveConcatApi({ isExisting: (output) => created.has(output) });
+  const message = "出力ファイルがすでにあります。上書きするか、別の名前にしてください。";
+  const onStart = vi.fn<ConcatFormProps["onStart"]>(({ params, overwrite }) => {
+    const output = String(params["output_file"]);
+    if (!overwrite && created.has(output)) {
+      return Promise.resolve({ ok: false, errors: [{ field: "output_file", message }] });
+    }
+    created.add(output);
+    return Promise.resolve({ ok: true, jobId: "job-1" });
+  });
+  renderForm({ onStart });
+  await addFiles("part1\\.mp4", "part2\\.mp4");
+  await waitFor(() => {
+    expect(runButton()).toBeEnabled();
+  });
+  await userEvent.click(runButton());
+  await waitFor(() => {
+    expect(runButton()).toBeEnabled();
+  });
+  await userEvent.click(runButton());
+  return { onStart };
 }
 
 function renderForm(props: Partial<ConcatFormProps> = {}) {
@@ -309,7 +338,7 @@ describe("ConcatForm", () => {
 
   it("出力ファイルがすでにあると、上書きを選ぶまで実行できず、選ぶと overwrite: true で始める", async () => {
     // Arrange
-    serveConcatApi({ outputExists: true });
+    serveConcatApi({ isExisting: () => true });
     const { onStart } = renderForm();
     await addFiles("part1\\.mp4", "part2\\.mp4");
     await screen.findByRole("button", { name: "上書きする" });
@@ -321,6 +350,39 @@ describe("ConcatForm", () => {
 
     // Assert
     expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ overwrite: true }));
+  });
+
+  it("同じ設定でもう一度実行して 409 になったら、警告を出し、上書きを選べば実行できる", async () => {
+    // Arrange
+    const { onStart } = await runAgainAfterOutputCreated();
+
+    // Act
+    await userEvent.click(await screen.findByRole("button", { name: "上書きする" }));
+    await userEvent.click(runButton());
+
+    // Assert
+    expect(onStart).toHaveBeenCalledTimes(3);
+    expect(onStart).toHaveBeenLastCalledWith(expect.objectContaining({ overwrite: true }));
+  });
+
+  it("同じ設定でもう一度実行して 409 になったら、警告から別の名前に変えても実行できる", async () => {
+    // Arrange
+    const { onStart } = await runAgainAfterOutputCreated();
+
+    // Act
+    await userEvent.click(
+      await screen.findByRole("button", { name: "別の名前にする（part1-merged-2.mp4）" }),
+    );
+    await waitFor(() => {
+      expect(runButton()).toBeEnabled();
+    });
+    await userEvent.click(runButton());
+
+    // Assert
+    expect(onStart).toHaveBeenCalledTimes(3);
+    const lastRequest = onStart.mock.lastCall?.[0];
+    expect(lastRequest?.overwrite).toBe(false);
+    expect(lastRequest?.params["output_file"]).not.toBe(SUGGESTED_OUTPUT);
   });
 
   it("実行で返った項目のエラーを、その項目の横に出す", async () => {

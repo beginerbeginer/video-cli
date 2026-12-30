@@ -1,4 +1,4 @@
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { ApiFieldError } from "@/api/field-errors";
@@ -10,7 +10,7 @@ import { copyToClipboard, unavailableReasonOf, waitingReason } from "@/app/forms
 import { OUTPUT_FIELD } from "@/app/forms/form-types";
 import { suggestOutputPath } from "@/app/forms/output-name";
 import { OutputWarning } from "@/app/forms/OutputWarning";
-import { useCommandPreview } from "@/app/forms/use-command-preview";
+import { PREVIEW_QUERY_KEY, useCommandPreview } from "@/app/forms/use-command-preview";
 import type { JobRequest, StartJobResult } from "@/app/job/use-job-session";
 import { ConcatCompatibility } from "@/components/concat/ConcatCompatibility";
 import { ConcatFileList } from "@/components/concat/ConcatFileList";
@@ -156,6 +156,7 @@ export function ConcatForm({
   const mediaAt = (index: number) => probes[index]?.data;
   const check = useConcatCheck(paths, canCombine);
   const preview = useCommandPreview(operation.id, parameters, canCombine);
+  const queryClient = useQueryClient();
 
   const valuesKey = JSON.stringify(parameters);
   const submitErrors = submitFailure?.key === valuesKey ? submitFailure.errors : [];
@@ -193,6 +194,11 @@ export function ConcatForm({
         overwrite: doesOutputExist && isOverwriteChosen,
       });
       setSubmitFailure(result.ok ? undefined : { key: valuesKey, errors: result.errors });
+      if (!result.ok) {
+        // 確かめたあとに出力ファイルができていると 409 になる（同じ設定でもう一度実行したときなど）。
+        // 確かめ直さないと、画面には警告が出ず、上書きを選べないまま止まる。
+        await queryClient.invalidateQueries({ queryKey: PREVIEW_QUERY_KEY });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -257,6 +263,8 @@ export function ConcatForm({
               isOverwriteChosen={isOverwriteChosen}
               onOverwrite={() => {
                 setOverwritePath(outputFile);
+                // 409 のエラーは上書きを選べば解ける。残すと、選んでも実行できない。
+                setSubmitFailure(undefined);
               }}
               onRename={setOutputFile}
               onUndo={() => {
