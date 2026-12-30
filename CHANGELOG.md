@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/beginerbeginer/video-cli/compare/v1.1.0...v1.2.0) (2026-12-30)
+
+
+### 新機能
+
+* 動画に BGM などの音声を重ねる・置き換える機能を追加する ([#178](https://github.com/beginerbeginer/video-cli/issues/178)) ([9985eb4](https://github.com/beginerbeginer/video-cli/commit/9985eb455ef2d1e00dfa26719066e06613bf5b54))
+
 ## [1.1.0](https://github.com/beginerbeginer/video-cli/compare/v1.0.0...v1.1.0) (2026-12-28)
 
 
