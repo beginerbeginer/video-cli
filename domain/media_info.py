@@ -23,6 +23,7 @@ class VideoStreamInfo:
 @dataclass(frozen=True)
 class AudioStreamInfo:
     codec_name: str | None
+    channels: int | None = None
 
 
 @dataclass(frozen=True)
@@ -35,3 +36,6 @@ class MediaInfo:
     # 映像が終わる時刻（動画の先頭からの秒）。音声のほうが長い動画では duration_seconds より短い。
     # Why not duration_seconds をこの値にする: 画面と CLI は、音声も含めたファイル全体の長さを出している。
     video_end_seconds: float | None = None
+    # duration_seconds に入っている、始まりの時刻のずれ（秒）。mkv と webm は長さを「終わりの時刻」で書くため、
+    # 時刻が 0 から始まらないと、実際に再生される長さより大きくなる。ほかの形式では 0。
+    start_offset_seconds: float = 0.0

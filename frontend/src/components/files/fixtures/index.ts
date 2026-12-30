@@ -23,6 +23,7 @@ export function folderWithManyFiles(count: number): FsList {
         size: (index + 1) * 1_048_576,
         modified: "2026-12-01T12:00:00+09:00",
         is_video: true,
+        is_audio: false,
       };
     }),
   };

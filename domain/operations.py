@@ -14,6 +14,7 @@ CONVERT = "convert"
 ROTATE = "rotate"
 INFO = "info"
 CROP = "crop"
+AUDIO_MIX = "audio_mix"
 EXIT = "exit"
 
 # Why not ui/cli/main_menu.py に置く: API が ui/ を参照せずに表示名を使えるようにするため。
@@ -35,6 +36,7 @@ OPERATION_LABELS: dict[str, str] = {
     COMPRESS: "動画を圧縮する",
     FPS: "フレームレートを変換する",
     SPLIT: "動画を分割する",
+    AUDIO_MIX: "音声を追加・ミックスする",
     EXIT: "終了する",
 }
 
@@ -68,6 +70,7 @@ OPERATION_GROUP_OF: dict[str, str] = {
     VOLUME: GROUP_AUDIO,
     MUTE: GROUP_AUDIO,
     AUDIO_EXTRACT: GROUP_AUDIO,
+    AUDIO_MIX: GROUP_AUDIO,
     THUMBNAIL: GROUP_IMAGE,
     GIF: GROUP_IMAGE,
     INFO: GROUP_INFO,

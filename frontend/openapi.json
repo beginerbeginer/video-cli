@@ -424,6 +424,17 @@
               }
             ],
             "title": "Codec Name"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
           }
         },
         "type": "object",
@@ -655,6 +666,10 @@
           "is_video": {
             "type": "boolean",
             "title": "Is Video"
+          },
+          "is_audio": {
+            "type": "boolean",
+            "title": "Is Audio"
           }
         },
         "type": "object",
@@ -664,7 +679,8 @@
           "kind",
           "size",
           "modified",
-          "is_video"
+          "is_video",
+          "is_audio"
         ],
         "title": "FsEntry"
       },
@@ -960,6 +976,11 @@
               }
             ],
             "title": "Video End Seconds"
+          },
+          "start_offset_seconds": {
+            "type": "number",
+            "title": "Start Offset Seconds",
+            "default": 0.0
           }
         },
         "type": "object",

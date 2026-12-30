@@ -6,6 +6,7 @@ from shared.errors import FfmpegExecutionError, ValidationError
 from ui.cli.cli_ui import CliUI
 from ui.cli.main_menu import prompt_main_menu
 from usecases.audio_extract_flow import run_audio_extract_flow
+from usecases.audio_mix_flow import run_audio_mix_flow
 from usecases.compress_flow import run_compress_flow
 from usecases.concat_flow import run_concat_flow
 from usecases.convert_flow import run_convert_flow
@@ -52,6 +53,7 @@ def build_operation_handlers(ui: UIPort) -> dict[str, OperationHandler]:
         operations.COMPRESS: lambda: run_compress_flow(ui),
         operations.FPS: lambda: run_fps_flow(ui),
         operations.SPLIT: lambda: run_split_flow(ui),
+        operations.AUDIO_MIX: lambda: run_audio_mix_flow(ui),
         operations.EXIT: exit_program,
     }
 
