@@ -160,5 +160,27 @@
         }
       ]
     }
+  },
+  "audio_mix": {
+    "defaults": {
+      "input_file": "./input.mp4",
+      "audio_file": "./bgm.mp3",
+      "mode": "mix",
+      "original_volume_raw": "1.0",
+      "added_volume_raw": "1.0",
+      "output_file": "./output-audio-mix.mp4"
+    },
+    "choices": {
+      "mode": [
+        {
+          "value": "mix",
+          "label": "元の音声に重ねる"
+        },
+        {
+          "value": "replace",
+          "label": "元の音声と置き換える"
+        }
+      ]
+    }
   }
 }

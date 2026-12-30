@@ -124,6 +124,36 @@ export const VideoOnlySwitch: Story = {
   },
 };
 
+export const AudioFiles: Story = {
+  name: "音声ファイルを選ぶ",
+  args: { fileKind: "audio", title: "音声ファイルを選ぶ" },
+  play: async ({ args }) => {
+    const audioOnly = dialog().getByRole("switch", { name: "音声だけ表示" });
+    await expect(audioOnly).toBeChecked();
+    await expect(dialog().queryByRole("option", { name: /旅行_2026/ })).not.toBeInTheDocument();
+
+    await userEvent.dblClick(dialog().getByRole("option", { name: /bgm\.mp3/ }));
+    await expect(args.onConfirm).toHaveBeenCalledWith(["/home/user/videos/bgm.mp3"]);
+
+    await userEvent.click(audioOnly);
+    await expect(dialog().getByRole("option", { name: /旅行_2026/ })).toBeInTheDocument();
+  },
+};
+
+export const NoAudioFiles: Story = {
+  name: "音声ファイルが無いフォルダ",
+  args: {
+    fileKind: "audio",
+    title: "音声ファイルを選ぶ",
+    path: folders.longNames.path,
+    parent: folders.longNames.parent,
+    listing: { status: "ready", entries: folders.longNames.entries.slice(1) },
+  },
+  play: async () => {
+    await expect(dialog().getByText("音声ファイルがありません")).toBeInTheDocument();
+  },
+};
+
 export const SaveWithSameName: Story = {
   name: "保存（同じ名前あり）",
   args: { mode: "save", title: "保存先を選ぶ", defaultFileName: "out.mp4" },

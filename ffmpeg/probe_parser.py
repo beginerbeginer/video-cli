@@ -51,7 +51,7 @@ def extract_audio_info(stream: dict | None) -> AudioStreamInfo | None:
     if stream is None:
         return None
 
-    return AudioStreamInfo(codec_name=stream.get("codec_name"))
+    return AudioStreamInfo(codec_name=stream.get("codec_name"), channels=stream.get("channels"))
 
 
 def extract_duration(format_info: dict) -> float | None:
@@ -90,6 +90,13 @@ def extract_video_end(stream: dict | None, format_info: dict) -> float | None:
     return start - file_start + duration
 
 
+def extract_start_offset(format_info: dict) -> float:
+    if not (format_info.get("format_name") or "").startswith("matroska"):
+        return 0.0
+    # 音声の先頭の詰め物で、始まりがわずかに負になることがある。
+    return max(_to_seconds(format_info.get("start_time")) or 0.0, 0.0)
+
+
 def split_ffprobe_output(ffprobe_output: dict) -> tuple[dict, list[dict]]:
     return ffprobe_output.get("format", {}), ffprobe_output.get("streams", [])
 
@@ -105,4 +112,5 @@ def build_media_info(file_path: str, ffprobe_output: dict) -> MediaInfo:
         video=extract_video_info(video_stream),
         audio=extract_audio_info(find_stream(streams, "audio")),
         video_end_seconds=extract_video_end(video_stream, format_info),
+        start_offset_seconds=extract_start_offset(format_info),
     )

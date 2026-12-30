@@ -117,6 +117,18 @@ class TestFsList(_ApiWithRootTestCase):
         # Assert
         self.assertFalse(entry["is_video"])
 
+    def test_動画に足せる音声ファイルだけis_audioがtrueになる(self):
+        # Arrange
+        for name in ("a.mp3", "b.FLAC", "c.opus", "movie.mp4", "memo.txt"):
+            (self.root / name).touch()
+        (self.root / "folder.mp3").mkdir()
+
+        # Act
+        entries = self._list(self.root).json()["entries"]
+
+        # Assert
+        self.assertEqual([e["name"] for e in entries if e["is_audio"]], ["a.mp3", "b.FLAC", "c.opus"])
+
     def test_隠しファイルと隠しディレクトリは除かれる(self):
         # Arrange
         (self.root / ".hidden.mp4").touch()
@@ -265,7 +277,7 @@ class TestProbe(_ApiWithRootTestCase):
                 "duration_seconds": 12.5,
                 "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
                 "video": {"codec_name": "h264", "width": 1920, "height": 1080, "fps": 30.0, "rotation": 0},
-                "audio": {"codec_name": "aac"},
+                "audio": {"codec_name": "aac", "channels": None},
                 "size_bytes": len(b"video"),
             },
         )

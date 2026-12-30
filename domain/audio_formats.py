@@ -8,3 +8,7 @@ AUDIO_CODEC_BY_EXTENSION = {
     ".aac": "aac",
     ".m4a": "aac",
 }
+
+# 動画に足す音声ファイルとして選べる形式（入力の拡張子）。
+# 上の表と分けるのは、読むだけなら変換先のコーデックが要らず、書き出せない形式（.flac など）も使えるため。
+INPUT_AUDIO_EXTENSIONS = frozenset({".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus"})

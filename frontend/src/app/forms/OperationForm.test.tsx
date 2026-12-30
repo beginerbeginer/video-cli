@@ -11,6 +11,7 @@ import { fakeCommandText, server } from "@/test/msw-server";
 import { operationSummaryOf } from "./fixtures";
 import { operationForms } from "./operation-forms";
 import { OperationForm } from "./OperationForm";
+import { PREVIEW_DELAY_MS } from "./use-command-preview";
 
 import type { OperationFormProps } from "./OperationForm";
 
@@ -94,6 +95,21 @@ function respondSplit(existing: (count: number) => number[]) {
       });
     }),
   );
+}
+
+const audioBox = () => screen.getByRole("textbox", { name: "音声ファイル" });
+
+async function chooseAudioFile() {
+  const [, browseAudio] = within(screen.getByRole("group", { name: /入力ファイル/ })).getAllByRole(
+    "button",
+    { name: "参照…" },
+  );
+  if (browseAudio === undefined) {
+    throw new Error("音声ファイルの「参照…」がありません");
+  }
+  await userEvent.click(browseAudio);
+  const dialog = within(await screen.findByRole("dialog", { name: "音声ファイルを選ぶ" }));
+  await userEvent.dblClick(await dialog.findByRole("option", { name: /bgm\.mp3/ }));
 }
 
 describe("OperationForm", () => {
@@ -376,6 +392,94 @@ describe("OperationForm", () => {
     // Assert
     expect(screen.getByRole("textbox", { name: "入力ファイル" })).toHaveValue(VIDEO);
     expect(outputBox()).toHaveValue(SUGGESTED_OUTPUT);
+  });
+
+  describe("入力ファイルが 2 つある操作", () => {
+    const BGM = "/home/user/videos/bgm.mp3";
+    const mixForm = {
+      operation: operationSummaryOf("audio_mix", "音声を追加・ミックスする"),
+      definition: operationForms.audio_mix,
+      initialInputFile: VIDEO,
+    };
+
+    it("2 つ目を選ぶまでは、空のままエラーを出さず、選ぶよう案内する", async () => {
+      // Arrange
+      const sent = recordPreviews((parameters) => previewResponse(parameters));
+
+      // Act
+      renderForm(mixForm);
+      // 打ち終わりを待って問い合わせるまでの時間より、長く待つ。
+      await new Promise((resolve) => {
+        setTimeout(resolve, PREVIEW_DELAY_MS * 1.5);
+      });
+
+      // Assert
+      expect(audioBox()).toHaveValue("");
+      expect(audioBox()).not.toBeInvalid();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      // 前のテストの preview が遅れて届くことがあるので、この操作のものだけを見る。
+      expect(sent.filter((parameters) => "audio_file" in parameters)).toStrictEqual([]);
+      expect(runButton()).toHaveAccessibleDescription("音声ファイルを選ぶと実行できます");
+      expect(screen.getByRole("region", { name: "実行するコマンド" })).toHaveTextContent(
+        "音声ファイルを選ぶと、コマンドを表示します。",
+      );
+    });
+
+    it("どちらも選んでいないときは、先に入力ファイルを選ぶよう案内する", () => {
+      // Arrange / Act
+      renderForm({ ...mixForm, initialInputFile: undefined });
+
+      // Assert
+      expect(runButton()).toHaveAccessibleDescription("入力ファイルを選ぶと実行できます");
+    });
+
+    it("2 つ目を選ぶと、その長さを出し、両方のパスで実行できる", async () => {
+      // Arrange
+      const { onStart } = renderForm(mixForm);
+
+      // Act
+      await chooseAudioFile();
+
+      // Assert
+      expect(audioBox()).toHaveValue(BGM);
+      const info = await screen.findByRole("region", { name: "音声ファイルの情報" });
+      expect(await within(info).findByText("00:01:35")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(runButton()).toBeEnabled();
+      });
+      await userEvent.click(runButton());
+      expect(onStart).toHaveBeenCalledWith({
+        operation: "audio_mix",
+        params: {
+          input_file: VIDEO,
+          audio_file: BGM,
+          mode: "mix",
+          original_volume_raw: "1.0",
+          added_volume_raw: "1.0",
+          output_file: "/home/user/videos/旅行_2026-audio-mix.mp4",
+        },
+        overwrite: false,
+      });
+    });
+
+    it("2 つ目の 422 は、その欄の下とエラーの一覧に出す", async () => {
+      // Arrange
+      const message = "音声が入っていません";
+      recordPreviews(() =>
+        HttpResponse.json({ errors: [{ field: "audio_file", message }] }, { status: 422 }),
+      );
+      renderForm(mixForm);
+
+      // Act
+      await chooseAudioFile();
+
+      // Assert
+      await waitFor(() => {
+        expect(audioBox()).toHaveAccessibleDescription(message);
+      });
+      await userEvent.click(screen.getByRole("link", { name: `音声ファイル: ${message}` }));
+      expect(audioBox()).toHaveFocus();
+    });
   });
 
   describe("出力が複数になる操作", () => {

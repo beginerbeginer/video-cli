@@ -141,6 +141,14 @@ class TestSplitFfprobeOutput(unittest.TestCase):
 
 
 class TestBuildMediaInfo(unittest.TestCase):
+    def test_mkvとwebmは時刻が0から始まらないときのずれを持つ(self):
+        # 長さを「終わりの時刻」で書く形式だけ。mp4 などの長さには、ずれが入っていない。
+        for format_name, expected in (("matroska,webm", 100.0), ("mov,mp4,m4a,3gp,3g2,mj2", 0.0)):
+            with self.subTest(format_name=format_name):
+                format_info = {"format_name": format_name, "duration": "120.0", "start_time": "100.0"}
+                media = build_media_info("in", {"format": format_info, "streams": []})
+                self.assertEqual((media.duration_seconds, media.start_offset_seconds), (120.0, expected))
+
     def test_build_media_info(self):
         data = {
             "format": {"duration": "120.5", "format_name": "mov,mp4"},

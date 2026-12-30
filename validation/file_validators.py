@@ -2,7 +2,8 @@ import os
 from collections.abc import Iterable
 from pathlib import Path
 
-from domain.audio_formats import AUDIO_CODEC_BY_EXTENSION
+from domain.audio_formats import AUDIO_CODEC_BY_EXTENSION, INPUT_AUDIO_EXTENSIONS
+from domain.video_containers import VIDEO_COPY_CONTAINERS
 from shared.errors import ValidationError
 
 SUPPORTED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".avi", ".webm"}
@@ -28,6 +29,27 @@ def validate_video_file_extension(file_path: str) -> None:
     if ext not in SUPPORTED_VIDEO_EXTENSIONS:
         supported = ", ".join(sorted(SUPPORTED_VIDEO_EXTENSIONS))
         raise ValidationError(f"対応していない動画拡張子です: {ext}\n対応形式: {supported}")
+
+
+def validate_audio_input_extension(file_path: str) -> None:
+    ext = Path(file_path).suffix.lower()
+    if ext not in INPUT_AUDIO_EXTENSIONS:
+        supported = ", ".join(sorted(INPUT_AUDIO_EXTENSIONS))
+        raise ValidationError(f"対応していない音声拡張子です: {ext}\n対応形式: {supported}")
+
+
+def validate_video_copy_output(file_path: str, video_codec: str | None) -> None:
+    """映像をコピーして書き出せる出力かを確かめる。"""
+    ext = Path(file_path).suffix.lower()
+    container = VIDEO_COPY_CONTAINERS.get(ext)
+    if container is None:
+        supported = ", ".join(sorted(VIDEO_COPY_CONTAINERS))
+        raise ValidationError(f"対応していない出力の拡張子です: {ext}\n対応形式: {supported}")
+    if not container.can_copy(video_codec):
+        raise ValidationError(
+            f"この動画の映像（{video_codec}）は {ext} に入れられません。"
+            "出力ファイルの拡張子を .mkv などに変えてください。"
+        )
 
 
 def validate_audio_output_extension(file_path: str) -> None:

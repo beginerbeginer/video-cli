@@ -1,4 +1,5 @@
 import type { components } from "@/api/schema";
+import type { FileKind } from "@/components/files/file-kind";
 import type { MediaInfo } from "@/lib/api-types";
 
 import type { ReactNode } from "react";
@@ -30,6 +31,14 @@ export interface SettingsProps {
   mediaInfo: MediaInfo | undefined;
 }
 
+// 2 つ目以降の入力ファイル。音声の追加の音声ファイルなど。
+export interface AdditionalInput {
+  // API の項目名。
+  name: string;
+  label: string;
+  fileKind: FileKind;
+}
+
 /**
 各操作のフォームで違うところ。#97 で操作を足すときは、これを 1 つ作って operation-forms.ts に登録する。
 入力ファイル・出力ファイル・コマンド・実行は OperationForm が共通で受け持つ。
@@ -38,6 +47,8 @@ export interface OperationFormDefinition {
   description: ReactNode;
   // 設定の項目名 → 画面の表示名。エラーの一覧（「音量の倍率: …」）に使う。
   fieldLabels: Readonly<Record<string, string>>;
+  // input_file のほかに選んでもらう入力ファイル。空で始め、全部選ぶまで preview を呼ばず、エラーも出さない。
+  additionalInputs?: readonly AdditionalInput[];
   Settings: (props: SettingsProps) => ReactNode;
   // 出力ファイルの名前の提案を操作ごとに変えるとき（convert）。省くと suggestOutputPath を使う。
   suggestOutputPath?: (inputPath: string, defaultOutput: string) => string;

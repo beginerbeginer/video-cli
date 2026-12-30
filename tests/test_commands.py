@@ -4,7 +4,9 @@ from pathlib import Path
 from domain.media_info import AudioStreamInfo, MediaInfo, VideoStreamInfo
 from domain.trim_range import TrimRange
 from ffmpeg.commands import (
+    AudioMixTrack,
     build_audio_extract_command,
+    build_audio_mix_command,
     build_compress_command,
     build_concat_copy_command,
     build_concat_reencode_command,
@@ -23,6 +25,44 @@ from ffmpeg.commands import (
     create_concat_list_file,
 )
 from shared.errors import ValidationError
+
+
+class TestBuildAudioMixCommand(unittest.TestCase):
+    ADDED = "[1:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.3"
+
+    def build(self, input_file="in.mp4", output_file="out.mp4", original=AudioMixTrack(1.0, 2), channels=2):
+        added = AudioMixTrack(0.3, channels)
+        return build_audio_mix_command(input_file, "bgm.mp3", output_file, 10.5, added, original)
+
+    def test_元の音声に重ねる(self):
+        graph = (
+            "[0:a:0]aresample=48000:async=1:first_pts=0,"
+            "aformat=sample_fmts=fltp:channel_layouts=stereo,volume=1.0[orig];"
+            f"{self.ADDED}[added];"
+            "[orig][added]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95:level=false,apad[a]"
+        )
+        expected = ["ffmpeg", "-y", "-i", "in.mp4", "-i", "bgm.mp3", "-filter_complex", graph]
+        expected += ["-map", "0:v:0", "-map", "[a]", "-t", "10.5", "-c:v", "copy", "-c:a", "aac", "out.mp4"]
+        self.assertEqual(self.build(), expected)
+
+    def test_元の音声がNoneなら足す音声だけを使う(self):
+        command = self.build(original=None)
+        graph = command[command.index("-filter_complex") + 1]
+        self.assertEqual(graph, f"{self.ADDED},alimiter=limit=0.95:level=false,apad[a]")
+
+    def test_モノラルの音声は小さくせずに左右へ配る(self):
+        for original, channels, count in ((AudioMixTrack(1.0, 1), 2, 1), (AudioMixTrack(1.0, 1), 1, 2), (None, 1, 1)):
+            with self.subTest(original=original, channels=channels):
+                command = self.build(original=original, channels=channels)
+                graph = command[command.index("-filter_complex") + 1]
+                self.assertEqual(graph.count("pan=stereo|c0=c0|c1=c0,aformat="), count)
+
+    def test_webmへの出力では音声をopusにする(self):
+        command = self.build(output_file="out.WEBM")
+        self.assertEqual(command[command.index("-c:a") + 1], "libopus")
+
+    def test_aviの入力では抜けている表示の時刻を補う(self):
+        self.assertEqual(self.build(input_file="in.AVI")[:6], ["ffmpeg", "-y", "-fflags", "+genpts", "-i", "in.AVI"])
 
 
 class TestBuildTrimCommand(unittest.TestCase):

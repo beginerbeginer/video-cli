@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from api.paths import PathOutsideRootError, get_allowed_root, is_within_root, resolve_within_root
+from domain.audio_formats import INPUT_AUDIO_EXTENSIONS
 from domain.media_info import AudioStreamInfo, MediaInfo, VideoStreamInfo
 from ffmpeg.probe import ensure_ffprobe_installed, probe_media_info
 from shared.errors import ValidationError
@@ -30,6 +31,8 @@ class FsEntry(BaseModel):
     size: int | None
     modified: datetime
     is_video: bool
+    # 動画に足す音声として選べるファイル。
+    is_audio: bool
 
 
 class FsList(BaseModel):
@@ -108,6 +111,7 @@ def _to_entry(child: Path) -> FsEntry | None:
         size=st.st_size if kind == "file" else None,
         modified=datetime.fromtimestamp(st.st_mtime, tz=timezone.utc),
         is_video=kind == "file" and child.suffix.lower() in SUPPORTED_VIDEO_EXTENSIONS,
+        is_audio=kind == "file" and child.suffix.lower() in INPUT_AUDIO_EXTENSIONS,
     )
 
 

@@ -1,6 +1,7 @@
 import os
 from collections.abc import Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -10,6 +11,7 @@ from domain.audio_formats import AUDIO_CODEC_BY_EXTENSION
 from domain.media_info import MediaInfo, VideoStreamInfo
 from domain.split_plan import SEQUENCE_DIGITS
 from domain.trim_range import TrimRange
+from domain.video_containers import VIDEO_COPY_CONTAINERS
 from shared.errors import ValidationError
 
 
@@ -318,6 +320,77 @@ def build_volume_command(
         f"volume={volume_level}",
         "-c:v",
         "copy",
+        output_file,
+    ]
+
+
+AUDIO_MIX_FORMAT = "aformat=sample_fmts=fltp:channel_layouts=stereo"
+# 足した音が大きくなりすぎたときの音割れを防ぐ。level=false は、小さい音まで持ち上げさせないため。
+AUDIO_MIX_LIMITER = "alimiter=limit=0.95:level=false"
+
+
+# モノラルを左右に同じ大きさで配る。
+# Why not aformat に任せる: モノラルをステレオにするとき 0.707 倍にするので、音が 3 dB 小さくなる。
+MONO_TO_STEREO = "pan=stereo|c0=c0|c1=c0"
+
+
+@dataclass(frozen=True)
+class AudioMixTrack:
+    volume: float
+    # 分からないときは None。
+    channels: int | None = None
+
+    @property
+    def filters(self) -> str:
+        spread = f"{MONO_TO_STEREO}," if self.channels == 1 else ""
+        return f"{spread}{AUDIO_MIX_FORMAT},volume={self.volume}"
+
+
+def _audio_mix_filter_graph(added: AudioMixTrack, original: AudioMixTrack | None) -> str:
+    added_chain = f"[1:a:0]aresample=48000,{added.filters}"
+    if original is None:
+        return f"{added_chain},{AUDIO_MIX_LIMITER},apad[a]"
+    # first_pts=0 が無いと、途中から音声が始まる動画で、元の音声が前にずれる。
+    original_chain = f"[0:a:0]aresample=48000:async=1:first_pts=0,{original.filters}"
+    # Why not amix の既定: 本数で割るので、元の音声の大きさが半分になる（normalize=0 で止める）。
+    mix = f"amix=inputs=2:duration=longest:normalize=0,{AUDIO_MIX_LIMITER},apad"
+    return f"{original_chain}[orig];{added_chain}[added];[orig][added]{mix}[a]"
+
+
+def build_audio_mix_command(
+    input_file: str,
+    audio_file: str,
+    output_file: str,
+    duration_seconds: float,
+    added: AudioMixTrack,
+    original: AudioMixTrack | None,
+) -> list[str]:
+    """動画に音声を足す。original が None なら、元の音声を使わずに置き換える。"""
+    # avi は表示の時刻を持たない。補わずに B フレームのある映像をコピーすると、
+    # mkv には書き出せず、mp4 では表示の順番が乱れる。
+    input_options = ["-fflags", "+genpts"] if input_file.lower().endswith(".avi") else []
+    audio_codec = VIDEO_COPY_CONTAINERS[Path(output_file).suffix.lower()].audio_codec
+    return [
+        "ffmpeg",
+        "-y",
+        *input_options,
+        "-i",
+        input_file,
+        "-i",
+        audio_file,
+        "-filter_complex",
+        _audio_mix_filter_graph(added, original),
+        "-map",
+        "0:v:0",
+        "-map",
+        "[a]",
+        # Why not -shortest: 足す音声のほうが短いとき、そこで動画まで切れる。
+        "-t",
+        str(duration_seconds),
+        "-c:v",
+        "copy",
+        "-c:a",
+        audio_codec,
         output_file,
     ]
 

@@ -76,6 +76,23 @@ export const NoVideo: Story = {
   },
 };
 
+export const AudioFile: Story = {
+  name: "音声ファイル",
+  args: { fileKind: "audio", state: { status: "ready", info: mediaInfos.bgm } },
+  play: async ({ canvasElement }) => {
+    // 動画の情報と並べて出すので、名前で見分けられるようにする。
+    await expect(
+      within(canvasElement).getByRole("region", { name: "音声ファイルの情報" }),
+    ).toBeInTheDocument();
+    // カバー画像が映像として読まれても、出さない。
+    await expect(readItems(canvasElement)).toStrictEqual([
+      ["長さ", "00:01:35"],
+      ["音声", "mp3"],
+      ["サイズ", "3.0 MB"],
+    ]);
+  },
+};
+
 export const UnknownValues: Story = {
   name: "値が分からない",
   args: { state: { status: "ready", info: mediaInfos.unknownValues } },

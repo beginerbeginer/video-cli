@@ -1,4 +1,4 @@
-import { suggestConvertOutputPath } from "./output-formats";
+import { suggestConvertOutputPath, suggestCopiedVideoOutputPath } from "./output-formats";
 import { extensionOf, replaceExtension } from "./output-name";
 
 describe("suggestConvertOutputPath", () => {
@@ -32,6 +32,19 @@ describe("suggestConvertOutputPath", () => {
 
     // Assert
     expect(path).toBe("");
+  });
+});
+
+describe("suggestCopiedVideoOutputPath", () => {
+  it.each([
+    ["/videos/clip.webm", "/videos/clip-audio-mix.webm"],
+    ["/videos/clip.MOV", "/videos/clip-audio-mix.mov"],
+    ["/videos/clip.mp4", "/videos/clip-audio-mix.mp4"],
+    // .avi には書き出せないので、既定の形式にする。
+    ["/videos/clip.avi", "/videos/clip-audio-mix.mp4"],
+    ["", ""],
+  ])("%s なら %s を提案する", (input, expected) => {
+    expect(suggestCopiedVideoOutputPath(input, "./output-audio-mix.mp4")).toBe(expected);
   });
 });
 

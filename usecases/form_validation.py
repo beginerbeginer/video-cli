@@ -9,6 +9,7 @@ from contextlib import contextmanager
 
 from shared.errors import ValidationError
 from validation.file_validators import (
+    validate_audio_input_extension,
     validate_input_file_exists,
     validate_output_directory_exists,
     validate_video_file_extension,
@@ -38,6 +39,13 @@ def validate_video_input_path(input_file: str, field: str = "input_file") -> Non
     with form_field(field):
         validate_input_file_exists(input_file)
         validate_video_file_extension(input_file)
+
+
+def validate_audio_input_path(audio_file: str, field: str) -> None:
+    require_field(audio_file, "音声ファイル", field)
+    with form_field(field):
+        validate_input_file_exists(audio_file)
+        validate_audio_input_extension(audio_file)
 
 
 def validate_output_path(output_file: str, field: str = "output_file") -> None:

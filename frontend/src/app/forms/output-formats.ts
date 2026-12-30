@@ -24,3 +24,18 @@ export function suggestConvertOutputPath(inputPath: string, defaultOutput: strin
   const other = VIDEO_FORMATS.find((format) => format !== inputExtension);
   return other === undefined ? suggested : replaceExtension(suggested, other);
 }
+
+// 映像をコピーして書き出せる形式。API の写し（domain/video_containers.py の VIDEO_COPY_CONTAINERS）。
+const COPIED_VIDEO_FORMATS: ReadonlySet<string> = new Set([".mp4", ".mov", ".mkv", ".webm"]);
+
+/**
+映像を再エンコードせずにコピーする操作の出力名の提案。入力と同じ形式なら映像を必ず入れられるので、入力の拡張子を残す。
+既定の .mp4 のままだと、webm の動画（VP8）を選んだ途端に、出力ファイルのエラーが出る。
+*/
+export function suggestCopiedVideoOutputPath(inputPath: string, defaultOutput: string): string {
+  const suggested = suggestOutputPath(inputPath, defaultOutput);
+  const inputExtension = extensionOf(inputPath);
+  return suggested !== "" && COPIED_VIDEO_FORMATS.has(inputExtension)
+    ? replaceExtension(suggested, inputExtension)
+    : suggested;
+}

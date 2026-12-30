@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -23,12 +23,31 @@ function makeVideo(output: string, seconds: number, size: string) {
   });
 }
 
+// 動画の音声（440 Hz）と聞き分けられる高さの音にする。
+const BGM_HZ = 3000;
+
+function makeAudio(output: string, seconds: number) {
+  const audio = `sine=frequency=${String(BGM_HZ)}:duration=${String(seconds)}`;
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", audio, output]);
+}
+
+// 先頭から 1 秒の中に、その高さの音がどれだけ入っているか（dB）。鳴っていなければ -50 より小さい。
+function volumeAt(file: string, hz: number): number {
+  const band = `bandpass=f=${String(hz)}:width_type=h:w=100`;
+  const filter = [band, band, band, "volumedetect"].join(",");
+  const arguments_ = ["-hide_banner", "-t", "1", "-i", file, "-vn", "-af", filter];
+  const { stderr } = spawnSync("ffmpeg", [...arguments_, "-f", "null", "-"], { encoding: "utf8" });
+  const [found] = stderr.matchAll(/mean_volume: (-?[\d.]+) dB/g);
+  return Number(found?.[1]);
+}
+
 test.beforeAll(() => {
   rmSync(workDirectory, { recursive: true, force: true });
   mkdirSync(workDirectory);
   makeVideo(path.join(workDirectory, "short.mp4"), 10, "320x240");
   // 圧縮に十数秒かかる重さにして、途中でキャンセルできる時間を作る。
   makeVideo(path.join(workDirectory, "long.mp4"), 60, "1280x720");
+  makeAudio(path.join(workDirectory, "bgm.mp3"), 4);
 });
 
 test.afterAll(() => {
@@ -45,6 +64,7 @@ async function chooseInputFile(page: Page, fileName: string) {
   await page
     .getByRole("group", { name: /入力ファイル/ })
     .getByRole("button", { name: "参照…" })
+    .first()
     .click();
   const dialog = page.getByRole("dialog");
   // name に文字列を渡すと部分一致になる。行の名前には種類やサイズも入るため。
@@ -199,4 +219,74 @@ test("分割を途中でキャンセルすると、書いたファイルが全�
     timeout: 30_000,
   });
   expect(filesNamed("cancel")).toStrictEqual(["cancel_note.txt"]);
+});
+
+// 1 つ目の「参照…」は動画、2 つ目は音声ファイル。直前に動画を選んだフォルダから始まる。
+async function chooseAudioFile(page: Page) {
+  await page
+    .getByRole("group", { name: /入力ファイル/ })
+    .getByRole("button", { name: "参照…" })
+    .nth(1)
+    .click();
+  const dialog = page.getByRole("dialog", { name: "音声ファイルを選ぶ" });
+  await expect(dialog.getByRole("switch", { name: "音声だけ表示" })).toBeChecked();
+  await expect(dialog.getByRole("option", { name: "bgm.mp3" })).toBeVisible();
+  await expect(dialog.getByRole("option", { name: "short.mp4" })).toHaveCount(0);
+  await dialog.getByRole("option", { name: "bgm.mp3" }).dblclick();
+  await expect(page.getByRole("region", { name: "音声ファイルの情報" })).toContainText("00:00:04");
+}
+
+async function runAndWait(page: Page) {
+  await page.getByRole("button", { name: "実行する" }).click();
+  await expect(page.getByRole("region", { name: "実行状況" })).toContainText("完了", {
+    timeout: 60_000,
+  });
+}
+
+test("音声ファイルを選んで元の音声に重ねると、両方の音が入る", async ({ page }) => {
+  await openOperation(page, /音声を追加・ミックスする/);
+  await chooseInputFile(page, "short.mp4");
+  await expect(page.getByRole("textbox", { name: "音声ファイル" })).toHaveValue("");
+  await expect(page.getByRole("button", { name: "実行する" })).toHaveAccessibleDescription(
+    "音声ファイルを選ぶと実行できます",
+  );
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await chooseAudioFile(page);
+  const output = await page.getByRole("textbox", { name: "出力ファイル" }).inputValue();
+  await runAndWait(page);
+
+  expect(volumeAt(output, 440)).toBeGreaterThan(-30);
+  expect(volumeAt(output, BGM_HZ)).toBeGreaterThan(-30);
+});
+
+test("元の音声と置き換えるとき、出力があれば上書きを確かめる", async ({ page }) => {
+  const output = path.join(workDirectory, "replaced.mp4");
+  writeFileSync(output, "old");
+  await openOperation(page, /音声を追加・ミックスする/);
+  await chooseInputFile(page, "short.mp4");
+  await chooseAudioFile(page);
+  await page.getByRole("radio", { name: "元の音声と置き換える" }).check({ force: true });
+  await expect(page.getByRole("spinbutton", { name: "動画の音声の音量" })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "出力ファイル" }).fill(output);
+
+  const warning = page.getByRole("region", { name: "出力ファイルがすでにあります" });
+  await expect(warning).toBeVisible();
+  await expect(page.getByRole("button", { name: "実行する" })).toBeDisabled();
+  await warning.getByRole("button", { name: "上書きする" }).click();
+  await runAndWait(page);
+
+  expect(volumeAt(output, 440)).toBeLessThan(-50);
+  expect(volumeAt(output, BGM_HZ)).toBeGreaterThan(-30);
+});
+
+test("使えない音声ファイルを入れると、音声ファイルの欄にエラーが出る", async ({ page }) => {
+  await openOperation(page, /音声を追加・ミックスする/);
+  await chooseInputFile(page, "short.mp4");
+  const audio = page.getByRole("textbox", { name: "音声ファイル" });
+
+  await audio.fill(path.join(workDirectory, "missing.mp3"));
+  await expect(audio).toHaveAccessibleDescription(/入力ファイルが見つかりません/);
+  await audio.fill(path.join(workDirectory, "short.mp4"));
+  await expect(audio).toHaveAccessibleDescription(/対応していない音声拡張子です/);
 });

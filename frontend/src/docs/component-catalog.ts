@@ -72,16 +72,17 @@ export const componentCatalog: ComponentCatalogEntry[] = [
   },
   {
     name: "FileBrowserDialog",
-    summary: "フォルダ移動・パンくず。開く / 保存 / 複数選択のモード",
+    summary: "フォルダ移動・パンくず。開く / 保存 / 複数選択のモード。動画か音声だけに絞れる",
     issue: 106,
-    usedIn: [94, 98],
+    usedIn: [94, 98, 49],
     status: "画面で使用中",
   },
   {
     name: "MediaInfoPanel",
-    summary: "長さ・解像度・コーデック・fps・サイズを 1 行の帯で表示",
+    summary:
+      "長さ・解像度・コーデック・fps・サイズを 1 行の帯で表示。音声ファイルでは長さ・コーデック・サイズだけ",
     issue: 106,
-    usedIn: [94, 97],
+    usedIn: [94, 97, 49],
     status: "画面で使用中",
   },
 
@@ -213,7 +214,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     name: "ChoiceField",
     summary: "決まった選択肢から 1 つを選ぶボタンの並び（分割の「長さ」「本数」など）",
     issue: 48,
-    usedIn: [48],
+    usedIn: [48, 49],
     status: "画面で使用中",
   },
   {

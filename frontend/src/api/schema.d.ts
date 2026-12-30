@@ -216,6 +216,8 @@ export interface components {
         AudioStreamInfo: {
             /** Codec Name */
             codec_name: string | null;
+            /** Channels */
+            channels?: number | null;
         };
         /** Choice */
         Choice: {
@@ -292,6 +294,8 @@ export interface components {
             modified: string;
             /** Is Video */
             is_video: boolean;
+            /** Is Audio */
+            is_audio: boolean;
         };
         /** FsHome */
         FsHome: {
@@ -384,6 +388,11 @@ export interface components {
             audio: components["schemas"]["AudioStreamInfo"] | null;
             /** Video End Seconds */
             video_end_seconds?: number | null;
+            /**
+             * Start Offset Seconds
+             * @default 0
+             */
+            start_offset_seconds: number;
         };
         /** OperationGroup */
         OperationGroup: {

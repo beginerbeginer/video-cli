@@ -23,6 +23,14 @@
     "audio": { "codec_name": "aac" },
     "size_bytes": 59768832
   },
+  "bgm": {
+    "path": "/home/user/videos/bgm.mp3",
+    "duration_seconds": 95,
+    "format_name": "mp3",
+    "video": { "codec_name": "mjpeg", "width": 600, "height": 600, "fps": null },
+    "audio": { "codec_name": "mp3" },
+    "size_bytes": 3145728
+  },
   "unknownValues": {
     "path": "/home/user/videos/壊れかけ.mkv",
     "duration_seconds": null,

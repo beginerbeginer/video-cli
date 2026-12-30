@@ -1,6 +1,7 @@
 """trim と concat 以外の操作の登録（issue #92）。
 
-split のほかは「入力 1 つ・出力 1 つ・値は文字列の項目」なので、Params を書いて OperationSpec を作るだけで済む。
+split と audio_mix のほかは「入力 1 つ・出力 1 つ・値は文字列の項目」なので、
+Params を書いて OperationSpec を作るだけで済む。
 共通の検証（参照範囲・同じ実体・絶対パス化・出力の有無）は prepare_operation が行う。
 
 Why not api/operation_specs.py に直接書く: concat（#93）も同じ表に登録するため、操作の定義を
@@ -19,6 +20,14 @@ from usecases.audio_extract_flow import (
     AudioExtractForm,
     build_audio_extract_command_from_form,
     validate_audio_extract_form,
+)
+from usecases.audio_mix_flow import (
+    AUDIO_MIX_MODES,
+    AudioMixForm,
+    AudioMixSources,
+    audio_mix_output_seconds,
+    build_audio_mix_command_from_form,
+    validate_audio_mix_form,
 )
 from usecases.compress_flow import CompressForm, build_compress_command_from_form, validate_compress_form
 from usecases.convert_flow import ConvertForm, build_convert_command_from_form, validate_convert_form
@@ -133,6 +142,15 @@ class SplitParams(_Params):
     output_file: str
 
 
+class AudioMixParams(_Params):
+    input_file: str
+    audio_file: str
+    mode: str
+    original_volume_raw: str
+    added_volume_raw: str
+    output_file: str
+
+
 def _same_as_input(_form: Any, media_info: MediaInfo) -> float | None:
     return media_info.duration_seconds
 
@@ -141,6 +159,10 @@ def _speed_duration(form: SpeedForm, media_info: MediaInfo) -> float | None:
     if media_info.duration_seconds is None:
         return None
     return media_info.duration_seconds / validate_speed_raw(form.speed_raw)
+
+
+def _audio_mix_duration(_form: Any, sources: AudioMixSources) -> float:
+    return audio_mix_output_seconds(sources.video)
 
 
 def _instant(_form: Any, _media_info: MediaInfo) -> None:
@@ -198,6 +220,17 @@ BASIC_OPERATION_SPECS: tuple[OperationSpec, ...] = (
         expected_duration=_same_as_input,
         list_outputs=list_split_outputs,
     ),
+    OperationSpec(
+        id=operations.AUDIO_MIX,
+        params_model=AudioMixParams,
+        form_class=AudioMixForm,
+        validate=validate_audio_mix_form,
+        # 出力の長さと、元の音声を使うかは動画の情報で決まるので、split と同じく plan_command を使う。
+        build_command=None,
+        plan_command=lambda form, sources: CommandPlan.fixed(build_audio_mix_command_from_form(form, sources)),
+        expected_duration=_audio_mix_duration,
+        input_fields=("input_file", "audio_file"),
+    ),
 )
 
 # Why not api/operation_specs.py で BASIC_OPERATION_SPECS を import して表を作る: このファイルが
@@ -212,6 +245,7 @@ OPERATION_SPECS.update({spec.id: spec for spec in BASIC_OPERATION_SPECS})
 FIELD_CHOICES: dict[str, dict[str, list[dict[str, str]]]] = {
     operations.ROTATE: {"direction": [{"value": value, "label": label} for value, label in ROTATE_DIRECTIONS.items()]},
     operations.SPLIT: {"mode": [{"value": value, "label": label} for value, label in SPLIT_MODES.items()]},
+    operations.AUDIO_MIX: {"mode": [{"value": value, "label": label} for value, label in AUDIO_MIX_MODES.items()]},
 }
 
 

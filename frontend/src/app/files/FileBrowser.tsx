@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { fsHomeQuery, fsListQuery } from "@/api/queries";
+import type { FileKind } from "@/components/files/file-kind";
 import { FileBrowserDialog } from "@/components/files/FileBrowserDialog";
 import type { FileBrowserMode, FolderListing } from "@/components/files/FileBrowserDialog";
 
@@ -16,6 +17,7 @@ export interface FileBrowserProps {
   onConfirm: (paths: string[]) => void;
   defaultFileName?: string;
   defaultSelectedPaths?: readonly string[];
+  fileKind?: FileKind;
 }
 
 interface QueryLike {
@@ -49,6 +51,7 @@ export function FileBrowser({
   onConfirm,
   defaultFileName,
   defaultSelectedPaths,
+  fileKind,
 }: FileBrowserProps) {
   // ダイアログの中で移動した先。閉じたら忘れ、次に開くときは「最後に開いたフォルダ」から始める。
   // 入力欄ごとに覚える案もあるが、入力と出力は同じフォルダに置くことが多いので、すべての入力欄で 1 つを共有する。
@@ -92,6 +95,7 @@ export function FileBrowser({
       }}
       {...(defaultFileName !== undefined && { defaultFileName })}
       {...(defaultSelectedPaths !== undefined && { defaultSelectedPaths })}
+      {...(fileKind !== undefined && { fileKind })}
     />
   );
 }

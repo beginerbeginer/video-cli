@@ -33,3 +33,6 @@ class TestOperationGroups(unittest.TestCase):
         self.assertEqual(operations.OPERATION_GROUP_OF[operations.TRIM], operations.GROUP_CUT_JOIN)
         self.assertEqual(operations.OPERATION_GROUP_OF[operations.CONCAT], operations.GROUP_CUT_JOIN)
         self.assertEqual(operations.OPERATION_GROUP_OF[operations.SPLIT], operations.GROUP_CUT_JOIN)
+
+    def test_audio_mixは音声に入る(self):
+        self.assertEqual(operations.OPERATION_GROUP_OF[operations.AUDIO_MIX], operations.GROUP_AUDIO)

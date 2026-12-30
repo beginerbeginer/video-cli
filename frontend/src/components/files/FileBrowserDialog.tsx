@@ -2,6 +2,7 @@ import {
   ArrowUpIcon,
   CheckIcon,
   FileIcon,
+  FileMusicIcon,
   FileVideoIcon,
   FolderIcon,
   HouseIcon,
@@ -24,10 +25,12 @@ import { Switch } from "@/components/ui/switch";
 import type { FsEntry } from "@/lib/api-types";
 import { cn } from "@/lib/utils";
 
+import { FILE_KINDS } from "./file-kind";
 import { formatBytes } from "./format";
 import { joinPath, toBreadcrumbs } from "./path-utils";
 import { filterEntries, hasSameFileName, moveActiveIndex, toggleSelection } from "./selection";
 
+import type { FileKind } from "./file-kind";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 
 export type FileBrowserMode = "open" | "save" | "multiple";
@@ -53,7 +56,9 @@ export interface FileBrowserDialogProps {
   onConfirm: (paths: string[]) => void;
   defaultFileName?: string;
   defaultSelectedPaths?: readonly string[];
-  defaultVideoOnly?: boolean;
+  // 選んでほしいファイルの種類。はじめはこの種類とフォルダだけを出す。
+  fileKind?: FileKind;
+  defaultKindOnly?: boolean;
 }
 
 const CONFIRM_LABELS: Record<FileBrowserMode, string> = {
@@ -77,11 +82,13 @@ function EntryIcon({ entry }: { entry: FsEntry }) {
   if (entry.kind === "dir") {
     return <FolderIcon aria-hidden="true" className="size-4 shrink-0" />;
   }
-  return entry.is_video ? (
-    <FileVideoIcon aria-hidden="true" className="size-4 shrink-0" />
-  ) : (
-    <FileIcon aria-hidden="true" className="size-4 shrink-0" />
-  );
+  if (entry.is_video) {
+    return <FileVideoIcon aria-hidden="true" className="size-4 shrink-0" />;
+  }
+  if (entry.is_audio) {
+    return <FileMusicIcon aria-hidden="true" className="size-4 shrink-0" />;
+  }
+  return <FileIcon aria-hidden="true" className="size-4 shrink-0" />;
 }
 
 function Breadcrumbs({ path, onNavigate }: { path: string; onNavigate: (path: string) => void }) {
@@ -241,17 +248,22 @@ function FileBrowserContent({
   onConfirm,
   defaultFileName = "",
   defaultSelectedPaths = NO_PATHS,
-  defaultVideoOnly = true,
+  fileKind = "video",
+  defaultKindOnly = true,
 }: Omit<FileBrowserDialogProps, "open" | "onOpenChange">) {
   const baseId = useId();
-  const [isVideoOnly, setIsVideoOnly] = useState(defaultVideoOnly);
+  const [isKindOnly, setIsKindOnly] = useState(defaultKindOnly);
+  const kindLabel = FILE_KINDS[fileKind].label;
   const [selectedPaths, setSelectedPaths] = useState<readonly string[]>(defaultSelectedPaths);
   const [fileName, setFileName] = useState(defaultFileName);
   // フォルダを移ったら、どの行にいるかは初めからにする。effect で戻す案もあるが、1 回余計に描画される。
   const [active, setActive] = useState({ path, index: -1 });
   const activeIndex = active.path === path ? active.index : -1;
 
-  const entries = listing.status === "ready" ? filterEntries(listing.entries, isVideoOnly) : [];
+  const entries =
+    listing.status === "ready"
+      ? filterEntries(listing.entries, isKindOnly ? fileKind : undefined)
+      : [];
   const optionId = (index: number) => `${baseId}-option-${String(index)}`;
   const activeEntry = entries[activeIndex];
   const selectedPath = mode === "open" ? selectedPaths[0] : undefined;
@@ -363,7 +375,7 @@ function FileBrowserContent({
             <ListMessage>
               {listing.entries.length === 0
                 ? "このフォルダには何もありません"
-                : "動画ファイルがありません"}
+                : `${kindLabel}ファイルがありません`}
             </ListMessage>
           );
         }
@@ -420,13 +432,9 @@ function FileBrowserContent({
         </Button>
         <Breadcrumbs path={path} onNavigate={onNavigate} />
         <div className="ml-auto flex items-center gap-2">
-          <Switch
-            id={`${baseId}-video-only`}
-            checked={isVideoOnly}
-            onCheckedChange={setIsVideoOnly}
-          />
-          <label htmlFor={`${baseId}-video-only`} className="text-sm">
-            動画だけ表示
+          <Switch id={`${baseId}-kind-only`} checked={isKindOnly} onCheckedChange={setIsKindOnly} />
+          <label htmlFor={`${baseId}-kind-only`} className="text-sm">
+            {kindLabel}だけ表示
           </label>
         </div>
       </div>

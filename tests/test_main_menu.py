@@ -21,6 +21,7 @@ CURRENT_MENU_CHOICES = [
     ("動画を圧縮する", operations.COMPRESS),
     ("フレームレートを変換する", operations.FPS),
     ("動画を分割する", operations.SPLIT),
+    ("音声を追加・ミックスする", operations.AUDIO_MIX),
     ("終了する", operations.EXIT),
 ]
 
