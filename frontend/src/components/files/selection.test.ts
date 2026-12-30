@@ -1,7 +1,7 @@
 import { folders } from "./fixtures";
 import { filterEntries, hasSameFileName, moveActiveIndex, toggleSelection } from "./selection";
 
-// clips（フォルダ）、書き出し（フォルダ）、動画 3 つ、メモ.txt
+// clips（フォルダ）、書き出し（フォルダ）、動画 3 つ、bgm.mp3、メモ.txt
 const { entries } = folders.videos;
 
 describe("toggleSelection", () => {
@@ -16,7 +16,7 @@ describe("toggleSelection", () => {
 
 describe("filterEntries", () => {
   it("動画だけ表示のときは、フォルダと動画ファイルだけを残す", () => {
-    expect(filterEntries(entries, true).map((item) => item.name)).toStrictEqual([
+    expect(filterEntries(entries, "video").map((item) => item.name)).toStrictEqual([
       "clips",
       "書き出し",
       "旅行_2026.mp4",
@@ -25,8 +25,16 @@ describe("filterEntries", () => {
     ]);
   });
 
-  it("動画だけ表示でないときは、すべて残す", () => {
-    expect(filterEntries(entries, false)).toHaveLength(entries.length);
+  it("音声だけ表示のときは、フォルダと音声ファイルだけを残す", () => {
+    expect(filterEntries(entries, "audio").map((item) => item.name)).toStrictEqual([
+      "clips",
+      "書き出し",
+      "bgm.mp3",
+    ]);
+  });
+
+  it("種類で絞らないときは、すべて残す", () => {
+    expect(filterEntries(entries, undefined)).toHaveLength(entries.length);
   });
 });
 

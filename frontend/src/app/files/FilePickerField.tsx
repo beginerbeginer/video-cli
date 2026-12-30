@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import type { FileKind } from "@/components/files/file-kind";
 import { fileNameOf } from "@/components/files/path-utils";
 import { PathField } from "@/components/files/PathField";
 import type { PathFieldProps } from "@/components/files/PathField";
@@ -15,10 +16,17 @@ export interface FilePickerFieldProps extends Omit<PathFieldProps, "onBrowse" | 
   // 複数選択は入力欄 1 つに収まらないので、concat（#98）では FileBrowser を直接使う。
   mode: "open" | "save";
   dialogTitle: string;
+  // ダイアログで、はじめに出すファイルの種類。省くと動画。
+  fileKind?: FileKind;
 }
 
 // パスの入力欄と「参照」ボタン、ファイル選択のダイアログをまとめたもの。各操作のフォーム（#96 以降）から使う。
-export function FilePickerField({ mode, dialogTitle, ...fieldProps }: FilePickerFieldProps) {
+export function FilePickerField({
+  mode,
+  dialogTitle,
+  fileKind,
+  ...fieldProps
+}: FilePickerFieldProps) {
   const [isBrowserOpen, setIsBrowserOpen] = useState(false);
   const { value, onChange } = fieldProps;
   const fileName = fileNameOf(value);
@@ -39,6 +47,7 @@ export function FilePickerField({ mode, dialogTitle, ...fieldProps }: FilePicker
         onOpenChange={setIsBrowserOpen}
         mode={mode}
         title={dialogTitle}
+        {...(fileKind !== undefined && { fileKind })}
         // 保存先を選び直すときは、フォルダだけ変えることが多いので、今のファイル名を残しておく。
         {...(mode === "save" && fileName !== "" && { defaultFileName: fileName })}
         onConfirm={([path]) => {
