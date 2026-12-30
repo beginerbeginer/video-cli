@@ -4,6 +4,7 @@ import { useForm, useWatch } from "react-hook-form";
 
 import type { ApiFieldError } from "@/api/field-errors";
 import type { components } from "@/api/schema";
+import { AdditionalInputSection } from "@/app/files/AdditionalInputSection";
 import { FilePickerField } from "@/app/files/FilePickerField";
 import type { PathSource } from "@/app/files/FilePickerField";
 import { InputFileSection } from "@/app/files/InputFileSection";
@@ -21,7 +22,12 @@ import { suggestOutputPath } from "./output-name";
 import { OutputWarning } from "./OutputWarning";
 import { PREVIEW_QUERY_KEY, useCommandPreview } from "./use-command-preview";
 
-import type { FieldBinding, FormValues, OperationFormDefinition } from "./form-types";
+import type {
+  AdditionalInput,
+  FieldBinding,
+  FormValues,
+  OperationFormDefinition,
+} from "./form-types";
 
 export interface OperationFormProps {
   operation: components["schemas"]["OperationSummary"];
@@ -40,6 +46,8 @@ const COMMON_LABELS: Readonly<Record<string, string>> = {
   [OUTPUT_FIELD]: "出力ファイル",
 };
 
+const NO_ADDITIONAL_INPUTS: readonly AdditionalInput[] = [];
+
 type OutputSuggester = (inputPath: string, defaultOutput: string) => string;
 
 // 既定値は CLI の XxxForm の値（"./input.mp4" など）なので、設定の項目だけを使う。
@@ -48,6 +56,7 @@ function initialValues(
   defaults: Record<string, unknown> | null,
   initialInputFile: string,
   suggest: OutputSuggester,
+  additionalInputs: readonly AdditionalInput[],
 ): FormValues {
   const values: FormValues = Object.fromEntries(
     Object.entries(defaults ?? {}).map(([name, value]) => [
@@ -58,6 +67,7 @@ function initialValues(
   const defaultOutput = values[OUTPUT_FIELD] ?? "";
   return {
     ...values,
+    ...Object.fromEntries(additionalInputs.map(({ name }) => [name, ""])),
     [INPUT_FIELD]: initialInputFile,
     [OUTPUT_FIELD]: suggest(initialInputFile, defaultOutput),
   };
@@ -82,8 +92,9 @@ export function OperationForm({
   onInputFileChange,
 }: OperationFormProps) {
   const suggest = definition.suggestOutputPath ?? suggestOutputPath;
+  const additionalInputs = definition.additionalInputs ?? NO_ADDITIONAL_INPUTS;
   const form = useForm<FormValues>({
-    defaultValues: initialValues(operation.defaults, initialInputFile, suggest),
+    defaultValues: initialValues(operation.defaults, initialInputFile, suggest, additionalInputs),
   });
   const watched = useWatch({ control: form.control });
   // preview と実行に送るのは、API の params の項目（既定値と同じ項目）だけにする。API は知らない項目を断る。
@@ -93,11 +104,15 @@ export function OperationForm({
   const inputFile = values[INPUT_FIELD] ?? "";
   const outputFile = values[OUTPUT_FIELD] ?? "";
   const hasInput = inputFile.trim() !== "";
+  // まだ選んでいない入力ファイルのうち、画面で先に出てくるもの。
+  const missingInput = [{ name: INPUT_FIELD, label: "入力ファイル" }, ...additionalInputs].find(
+    ({ name }) => (values[name] ?? "").trim() === "",
+  );
 
   // はじめから入っている入力ファイルは、打ち終わりを待たずに問い合わせる。
   const [inputSource, setInputSource] = useState<PathSource>("browsed");
   const mediaInfo = useInputMediaInfo(inputFile, inputSource);
-  const preview = useCommandPreview(operation.id, values, hasInput);
+  const preview = useCommandPreview(operation.id, values, missingInput === undefined);
   const queryClient = useQueryClient();
   // 上書きを選んだときの、出力ファイルと重なるファイル。どちらかが変わったら、選び直してもらう。
   // Why not 出力ファイルの名前だけで覚える: 分割は、名前がそのままでも本数を増やすと重なるファイルが増える。
@@ -109,7 +124,11 @@ export function OperationForm({
   const submitErrors = submitFailure?.key === valuesKey ? submitFailure.errors : [];
   const fieldErrors = [...submitErrors, ...(preview.status === "invalid" ? preview.errors : [])];
   const errorOf = (name: string) => fieldErrors.find((error) => error.field === name)?.message;
-  const labels = { ...COMMON_LABELS, ...definition.fieldLabels };
+  const labels = {
+    ...COMMON_LABELS,
+    ...Object.fromEntries(additionalInputs.map(({ name, label }) => [name, label])),
+    ...definition.fieldLabels,
+  };
   const formErrors: FormError[] = fieldErrors
     .map(({ field: name, message }) =>
       name === undefined ? undefined : { field: name, label: labels[name] ?? name, message },
@@ -179,18 +198,35 @@ export function OperationForm({
       submitting={isSubmitting}
       disabledReason={
         runDisabledReason ??
-        (hasInput ? waitingReason(preview, doesOutputExist && !isOverwriteChosen) : undefined)
+        (missingInput === undefined
+          ? waitingReason(preview, doesOutputExist && !isOverwriteChosen)
+          : `${missingInput.label}を選ぶと実行できます`)
       }
       onSubmit={() => {
         void submit();
       }}
       input={
-        <InputFileSection
-          value={inputFile}
-          onChange={changeInput}
-          mediaInfo={mediaInfo}
-          error={errorOf(INPUT_FIELD)}
-        />
+        <div className="flex flex-col gap-4">
+          <InputFileSection
+            value={inputFile}
+            onChange={changeInput}
+            mediaInfo={mediaInfo}
+            error={errorOf(INPUT_FIELD)}
+          />
+          {additionalInputs.map(({ name, label, fileKind }) => (
+            <AdditionalInputSection
+              key={name}
+              name={name}
+              label={label}
+              fileKind={fileKind}
+              value={values[name] ?? ""}
+              error={errorOf(name)}
+              onChange={(path) => {
+                setField(name, path);
+              }}
+            />
+          ))}
+        </div>
       }
       settings={
         <Settings
@@ -242,7 +278,7 @@ export function OperationForm({
           <CommandPreview
             loading={preview.status === "loading"}
             command={preview.status === "ready" ? preview.commandText : undefined}
-            unavailableReason={unavailableReasonOf(preview)}
+            unavailableReason={unavailableReasonOf(preview, missingInput?.label)}
             onCopy={copyToClipboard}
           />
           {generalSubmitErrors.map((error) => (

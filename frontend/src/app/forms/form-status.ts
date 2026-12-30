@@ -27,10 +27,13 @@ export function waitingReason(
   }
 }
 
-export function unavailableReasonOf(preview: PreviewState): string | undefined {
+export function unavailableReasonOf(
+  preview: PreviewState,
+  missingInputLabel = "入力ファイル",
+): string | undefined {
   switch (preview.status) {
     case "idle": {
-      return "入力ファイルを選ぶと、コマンドを表示します。";
+      return `${missingInputLabel}を選ぶと、コマンドを表示します。`;
     }
     case "invalid": {
       return preview.errors.some((error) => error.field !== undefined)

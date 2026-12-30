@@ -23,6 +23,7 @@ export const operations: OperationSummary[] = [
   { id: "volume", label: "音量を調整する", group: "audio" },
   { id: "mute", label: "音声を削除する", group: "audio" },
   { id: "audio_extract", label: "音声を抽出する", group: "audio" },
+  { id: "audio_mix", label: "音声を追加・ミックスする", group: "audio" },
   { id: "thumbnail", label: "サムネイルを抽出する", group: "image" },
   { id: "gif", label: "GIFに変換する", group: "image" },
   { id: "info", label: "動画情報を確認する", group: "info" },

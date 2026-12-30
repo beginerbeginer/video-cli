@@ -91,7 +91,7 @@ describe("App", () => {
         .getAllByRole("heading")
         .map((heading) => heading.textContent),
     ).toStrictEqual(["切る・つなぐ", "見た目・形式", "音声", "画像に書き出す", "情報"]);
-    expect(within(sidebar).getAllByRole("button")).toHaveLength(16);
+    expect(within(sidebar).getAllByRole("button")).toHaveLength(17);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("操作を選んでください");
   });
 
@@ -382,7 +382,7 @@ describe("App", () => {
 
     // Assert
     const sidebar = await findSidebar();
-    expect(within(sidebar).getAllByRole("button")).toHaveLength(16);
+    expect(within(sidebar).getAllByRole("button")).toHaveLength(17);
   });
 
   it("テーマで「ダーク」を選ぶと画面がダークになり、選んだテーマを覚える", async () => {

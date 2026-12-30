@@ -64,6 +64,15 @@ async function expectPreviewed(
   });
 }
 
+const originalVolume = () => screen.queryByRole("spinbutton", { name: "動画の音声の音量" });
+
+async function typeAudioFile() {
+  await userEvent.type(
+    screen.getByRole("textbox", { name: "音声ファイル" }),
+    "/home/user/videos/bgm.mp3",
+  );
+}
+
 describe("各操作のフォーム", () => {
   beforeEach(() => {
     localStorage.setItem(LAST_FOLDER_KEY, "/home/user/videos");
@@ -73,7 +82,7 @@ describe("各操作のフォーム", () => {
     localStorage.clear();
   });
 
-  it("concat と info のほかの 14 操作にフォームがある", () => {
+  it("concat と info のほかの 15 操作にフォームがある", () => {
     // Arrange
     const ids = [
       "trim",
@@ -90,6 +99,7 @@ describe("各操作のフォーム", () => {
       "convert",
       "audio_extract",
       "split",
+      "audio_mix",
       "concat",
       "info",
     ];
@@ -419,5 +429,53 @@ describe("各操作のフォーム", () => {
     expect(screen.queryByRole("spinbutton", { name: "本数" })).not.toBeInTheDocument();
     expect(length).toHaveAccessibleDescription(/秒数 または HH:MM:SS/);
     await expectPreviewed(lastPreview, { mode: "length", length_raw: "00:05:00" });
+  });
+
+  describe("audio_mix", () => {
+    it("重ねるときは、両方の音量を範囲つきで入れ、preview に送る", async () => {
+      // Arrange
+      const { lastPreview } = await renderOperation("audio_mix");
+      const added = screen.getByRole("spinbutton", { name: "足す音声の音量" });
+
+      // Act
+      await typeAudioFile();
+      await userEvent.clear(added);
+      await userEvent.type(added, "0.3");
+
+      // Assert
+      expect(screen.getByRole("radio", { name: "元の音声に重ねる" })).toBeChecked();
+      expect(originalVolume()).toHaveValue(1);
+      expect(added).toHaveAccessibleDescription(/範囲: 0\.0〜10\.0 倍/);
+      await expectPreviewed(lastPreview, {
+        audio_file: "/home/user/videos/bgm.mp3",
+        mode: "mix",
+        original_volume_raw: "1.0",
+        added_volume_raw: "0.3",
+      });
+    });
+
+    it("置き換えるときは、使わない動画の音声の音量を出さない", async () => {
+      // Arrange
+      const { lastPreview } = await renderOperation("audio_mix");
+
+      // Act
+      await typeAudioFile();
+      await userEvent.click(screen.getByRole("radio", { name: "元の音声と置き換える" }));
+
+      // Assert
+      expect(originalVolume()).not.toBeInTheDocument();
+      await expectPreviewed(lastPreview, { mode: "replace" });
+    });
+
+    it("音声の無い動画では、足す音声だけになることを知らせる", async () => {
+      // Arrange / Act
+      await renderOperation("audio_mix", { inputFile: "/home/user/videos/画面収録.mp4" });
+
+      // Assert
+      expect(
+        await screen.findByText("この動画には音声がありません。足す音声だけを付けます。"),
+      ).toBeInTheDocument();
+      expect(originalVolume()).not.toBeInTheDocument();
+    });
   });
 });

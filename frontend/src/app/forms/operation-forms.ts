@@ -1,4 +1,5 @@
 import { AudioExtractSettings } from "./operations/AudioExtractSettings";
+import { AudioMixSettings } from "./operations/AudioMixSettings";
 import { CompressSettings } from "./operations/CompressSettings";
 import { ConvertSettings } from "./operations/ConvertSettings";
 import { CropSettings } from "./operations/CropSettings";
@@ -12,7 +13,7 @@ import { SplitSettings } from "./operations/SplitSettings";
 import { ThumbnailSettings } from "./operations/ThumbnailSettings";
 import { TrimSettings } from "./operations/TrimSettings";
 import { VolumeSettings } from "./operations/VolumeSettings";
-import { suggestConvertOutputPath } from "./output-formats";
+import { suggestConvertOutputPath, suggestCopiedVideoOutputPath } from "./output-formats";
 
 import type { OperationFormDefinition } from "./form-types";
 
@@ -90,6 +91,18 @@ export const operationForms = {
     description: "動画から音声だけを取り出します。出力ファイルの拡張子で形式が決まります。",
     fieldLabels: {},
     Settings: AudioExtractSettings,
+  },
+  audio_mix: {
+    description:
+      "動画に BGM や効果音を付けます。元の音声に重ねるか、置き換えるかを選べます。長さと画質は元の動画のままです。",
+    fieldLabels: {
+      mode: "付け方",
+      original_volume_raw: "動画の音声の音量",
+      added_volume_raw: "足す音声の音量",
+    },
+    additionalInputs: [{ name: "audio_file", label: "音声ファイル", fileKind: "audio" }],
+    Settings: AudioMixSettings,
+    suggestOutputPath: suggestCopiedVideoOutputPath,
   },
 } as const satisfies Record<string, OperationFormDefinition>;
 
